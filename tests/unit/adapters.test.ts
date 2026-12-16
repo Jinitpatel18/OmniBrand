@@ -2,9 +2,10 @@ import { ayrshareAdapter } from "@/lib/adapters/ayrshare";
 import { smsCloudHubAdapter } from "@/lib/adapters/smscloud-hub";
 import { aiGatewayAdapter } from "@/lib/adapters/ai-gateway";
 import { instagramAdapter } from "@/lib/adapters/direct-social";
+import { getCircuitBreaker, CircuitBreakerOpenError } from "@/lib/resilience/circuit-breaker";
 
 export async function runAdaptersTest() {
-  console.log("▶ Running Unit Test: Integration Adapters...");
+  console.log("▶ Running Unit Test: Integration Adapters & Resilience Pipeline...");
 
   // 1. Ayrshare Adapter test
   const ayrConnect = await ayrshareAdapter.connect({ apiKey: "test_key" });
@@ -41,6 +42,39 @@ export async function runAdaptersTest() {
     throw new Error("InstagramAdapter missing declared capabilities");
   }
 
-  console.log("  ✔ AyrshareAdapter, SMSCloudHubAdapter, and AiGatewayAdapter passed successfully.");
+  // 5. Microsoft Cloud Resiliency: Circuit Breaker Fail-Fast & Trip Test
+  const testBreaker = getCircuitBreaker("TEST_OUTAGE_SERVICE", {
+    failureThreshold: 3,
+    cooldownPeriodMs: 500,
+  });
+
+  for (let i = 0; i < 3; i++) {
+    try {
+      await testBreaker.execute(async () => {
+        throw new Error("Remote 503 Gateway Timeout");
+      });
+    } catch {
+      // Expected transient failure
+    }
+  }
+
+  if (testBreaker.getState() !== "OPEN") {
+    throw new Error("Circuit breaker failed to trip to OPEN after 3 consecutive failures");
+  }
+
+  let failFastVerified = false;
+  try {
+    await testBreaker.execute(async () => "Should not be called");
+  } catch (err: any) {
+    if (err instanceof CircuitBreakerOpenError) {
+      failFastVerified = true;
+    }
+  }
+
+  if (!failFastVerified) {
+    throw new Error("Circuit breaker did not fail-fast with CircuitBreakerOpenError");
+  }
+
+  console.log("  ✔ AyrshareAdapter, SMSCloudHubAdapter, and Circuit Breaker resilience verified.");
   return true;
 }

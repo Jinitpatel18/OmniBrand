@@ -1,31 +1,7 @@
-export interface PolicyGateContext {
-  channel: string;
-  hasExplicitConsent: boolean;
-  isWithin24hWindow: boolean;
-  isTemplateApproved: boolean;
-}
-
-export function evaluateDispatchPolicy(ctx: PolicyGateContext): { allowed: boolean; reason?: string } {
-  // 1. Consent invariant
-  if (!ctx.hasExplicitConsent) {
-    return {
-      allowed: false,
-      reason: "POLICY_VIOLATION: Recipient lacks verified opt-in consent for this channel",
-    };
-  }
-
-  // 2. WhatsApp 24-hour service window invariant
-  if (ctx.channel === "WHATSAPP") {
-    if (!ctx.isWithin24hWindow && !ctx.isTemplateApproved) {
-      return {
-        allowed: false,
-        reason: "WHATSAPP_24H_VIOLATION: Non-template outbound messaging blocked outside 24h customer session",
-      };
-    }
-  }
-
-  return { allowed: true };
-}
+import {
+  evaluateDispatchPolicy,
+  PolicyGateContext,
+} from "@/lib/policies/dispatch-policy";
 
 export async function runPolicyGateTest() {
   console.log("▶ Running Unit Test: Dispatch Policy Gate...");
