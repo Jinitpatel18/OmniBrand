@@ -32,7 +32,7 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Run Commercial Verification Test Suites
-        run: npx ts-node scripts/run-all-tests.ts
+        run: npm test
 
       - name: Build Production Next.js App Router
         run: npm run build

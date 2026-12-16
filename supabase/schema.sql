@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS public.organizations (
     plan TEXT NOT NULL DEFAULT 'ENTERPRISE',
     ai_credits_limit INT NOT NULL DEFAULT 100000,
     ai_credits_used INT NOT NULL DEFAULT 0,
+    billing_email TEXT,
+    custom_domain TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
@@ -99,6 +101,9 @@ CREATE TABLE IF NOT EXISTS public.campaigns (
     start_date TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     end_date TIMESTAMPTZ,
     channels TEXT[] NOT NULL DEFAULT ARRAY['INSTAGRAM', 'LINKEDIN'],
+    caption TEXT,
+    hashtags TEXT[] DEFAULT ARRAY[]::TEXT[],
+    media_url TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
@@ -159,6 +164,47 @@ CREATE TABLE IF NOT EXISTS public.media_assets (
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
+
+-- 12. Publishing Jobs & Dispatch History
+CREATE TABLE IF NOT EXISTS public.publish_jobs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+    campaign_id UUID REFERENCES public.campaigns(id) ON DELETE SET NULL,
+    idempotency_key TEXT,
+    overall_status TEXT NOT NULL DEFAULT 'PROCESSING',
+    channels TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+    caption TEXT,
+    media_urls TEXT[] DEFAULT ARRAY[]::TEXT[],
+    channel_results JSONB DEFAULT '[]'::jsonb,
+    attempts INT NOT NULL DEFAULT 1,
+    max_attempts INT NOT NULL DEFAULT 5,
+    error_message TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+-- 13. Enterprise Audit Logs
+CREATE TABLE IF NOT EXISTS public.audit_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    organization_id TEXT,
+    workspace_id TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    action TEXT NOT NULL,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    ip_address TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
+-- Performance Indexes for Tenant-Scoped Queries
+CREATE INDEX IF NOT EXISTS idx_brands_workspace_id ON public.brands(workspace_id);
+CREATE INDEX IF NOT EXISTS idx_campaigns_workspace_created ON public.campaigns(workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_contacts_workspace_created ON public.contacts(workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_media_assets_workspace_created ON public.media_assets(workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_publish_jobs_workspace_created ON public.publish_jobs(workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_workspace_created ON public.audit_logs(workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_memberships_user_workspace ON public.memberships(user_id, workspace_id);
 
 -- ==============================================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
@@ -325,3 +371,31 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
     AFTER INSERT ON auth.users
     FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- 14. Direct Meta Connected Accounts (added 2026-12-13)
+CREATE TABLE IF NOT EXISTS public.social_accounts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL DEFAULT 'META',
+    platform TEXT NOT NULL,
+    external_account_id TEXT NOT NULL,
+    page_id TEXT,
+    page_name TEXT,
+    username TEXT,
+    access_token_encrypted TEXT NOT NULL,
+    token_expires_at TIMESTAMPTZ,
+    scopes TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+    status TEXT NOT NULL DEFAULT 'CONNECTED',
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    UNIQUE(workspace_id, provider, platform, external_account_id)
+);
+
+ALTER TABLE public.publish_jobs ADD COLUMN IF NOT EXISTS scheduled_at TIMESTAMPTZ;
+ALTER TABLE public.publish_jobs ADD COLUMN IF NOT EXISTS next_retry_at TIMESTAMPTZ;
+ALTER TABLE public.publish_jobs ADD COLUMN IF NOT EXISTS campaign_id UUID REFERENCES public.campaigns(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS publish_jobs_workspace_idempotency_key_key
+    ON public.publish_jobs(workspace_id, idempotency_key);
+CREATE INDEX IF NOT EXISTS publish_jobs_due_idx
+    ON public.publish_jobs(overall_status, scheduled_at, next_retry_at);

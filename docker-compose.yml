@@ -1,5 +1,31 @@
 version: '3.8'
 
+# Secrets come from your .env file (copy .env.example → .env).
+# The ${VAR:-default} values below are LOCAL-DEV ONLY defaults so
+# `docker compose up` works out of the box; the app refuses to boot in
+# production with known dev-default secrets (see src/lib/env.ts).
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://${POSTGRES_USER:-omnibrand}:${POSTGRES_PASSWORD:-omnibrand_secret}@postgres:5432/${POSTGRES_DB:-omnibrand_db}?schema=public
+  REDIS_URL: redis://redis:6379
+  S3_ENDPOINT: http://minio:9000
+  S3_BUCKET: ${S3_BUCKET:-omnibrand-media-assets}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-minioadmin}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-minioadmin}
+  NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+  NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+  SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+  AUTH_SECRET: ${AUTH_SECRET:-omnibrand_super_secure_auth_session_secret_2026_change_in_prod}
+  KMS_MASTER_KEY_V1: ${KMS_MASTER_KEY_V1:-omnibrand_kms_key_v1_secure_2026_change_in_prod}
+  KMS_MASTER_KEY_V2: ${KMS_MASTER_KEY_V2:-omnibrand_kms_key_v2_rotated_2026_change_in_prod}
+  META_APP_ID: ${META_APP_ID:-}
+  META_APP_SECRET: ${META_APP_SECRET:-}
+  META_GRAPH_VERSION: ${META_GRAPH_VERSION:-v21.0}
+  META_REDIRECT_URI: ${META_REDIRECT_URI:-}
+  META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN:-}
+  AYRSHARE_API_KEY: ${AYRSHARE_API_KEY:-}
+
 services:
   # Next.js OmniBrand OS Web Application
   app:
@@ -10,17 +36,9 @@ services:
     restart: always
     ports:
       - "3000:3000"
-    environment:
-      - NODE_ENV=production
-      - DATABASE_URL=postgresql://omnibrand:omnibrand_secret@postgres:5432/omnibrand_db?schema=public
-      - REDIS_URL=redis://redis:6379
-      - S3_ENDPOINT=http://minio:9000
-      - S3_BUCKET=omnibrand-media-assets
-      - S3_ACCESS_KEY_ID=minioadmin
-      - S3_SECRET_ACCESS_KEY=minioadmin
-      - AUTH_SECRET=omnibrand_super_secure_auth_session_secret_2026_change_in_prod
-      - KMS_MASTER_KEY_V1=omnibrand_kms_key_v1_secure_2026_change_in_prod
-      - KMS_MASTER_KEY_V2=omnibrand_kms_key_v2_rotated_2026_change_in_prod
+    env_file:
+      - .env
+    environment: *app-env
     depends_on:
       postgres:
         condition: service_healthy
@@ -29,22 +47,42 @@ services:
       minio:
         condition: service_started
 
+  # Scheduled-post worker: polls publish_jobs in Postgres and publishes
+  # due jobs to Meta (Facebook/Instagram) / Ayrshare. No extra infra —
+  # safe to run a single replica (job claiming is atomic in the DB).
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: omnibrand_worker
+    restart: always
+    command: ["npm", "run", "worker"]
+    env_file:
+      - .env
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      app:
+        condition: service_started
+
   # PostgreSQL Database (Supabase compatible)
   postgres:
     image: postgres:16-alpine
     container_name: omnibrand_postgres
     restart: always
     environment:
-      POSTGRES_USER: omnibrand
-      POSTGRES_PASSWORD: omnibrand_secret
-      POSTGRES_DB: omnibrand_db
+      POSTGRES_USER: ${POSTGRES_USER:-omnibrand}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-omnibrand_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-omnibrand_db}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docs/postgresql-rls-policies.sql:/docker-entrypoint-initdb.d/01-rls.sql
+      - ./prisma/migrations-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U omnibrand -d omnibrand_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-omnibrand} -d ${POSTGRES_DB:-omnibrand_db}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -73,8 +111,8 @@ services:
       - "9000:9000"
       - "9001:9001"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
     command: server /data --console-address ":9001"
     volumes:
       - minio_data:/data
