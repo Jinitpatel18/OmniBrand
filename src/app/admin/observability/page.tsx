@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,58 +18,103 @@ import {
 import { getAllAdapters } from "@/lib/adapters/registry";
 
 export default function ObservabilityAdminPage() {
-  const [activeQueueFilter, setActiveQueueFilter] = useState<string>("ALL");
   const [retryingJobId, setRetryingJobId] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [healthStatus, setHealthStatus] = useState<string>("LOADING");
+  const [metrics, setMetrics] = useState({
+    jobSuccessRate: 100,
+    avgPublishLatencyMs: 0,
+    apiErrorRate: 0,
+    totalJobsProcessed: 0,
+    activeWorkers: 0,
+    dbLatencyMs: 0,
+  });
+  const [queues, setQueues] = useState([
+    { name: "publish", label: "Publish Queue", waiting: 0, active: 0, failed: 0, dlq: 0, color: "bg-blue-500" },
+    { name: "media-process", label: "Media Processing", waiting: 0, active: 0, failed: 0, dlq: 0, color: "bg-indigo-500" },
+    { name: "webhook-ingest", label: "Webhook Ingestion", waiting: 0, active: 0, failed: 0, dlq: 0, color: "bg-emerald-500" },
+    { name: "ai-generate", label: "AI Generation Pipeline", waiting: 0, active: 0, failed: 0, dlq: 0, color: "bg-pink-500" },
+  ]);
+  const [failedJobs, setFailedJobs] = useState<Array<{
+    id: string;
+    queue: string;
+    channel: string;
+    attempts: number;
+    errorCode: string;
+    errorMessage: string;
+    timestamp: string;
+    status: string;
+  }>>([]);
+  const [tokenCredentials, setTokenCredentials] = useState<Array<{
+    provider: string;
+    keyVersion: number;
+    status: string;
+    lastRotated: string;
+    maskedValue: string;
+  }>>([]);
 
   const adapters = getAllAdapters();
 
-  // Mock Active Queue Depths
-  const queues = [
-    { name: "publish", label: "Publish Queue", waiting: 12, active: 4, failed: 1, dlq: 0, color: "bg-blue-500" },
-    { name: "media-process", label: "Media Processing", waiting: 5, active: 2, failed: 0, dlq: 0, color: "bg-indigo-500" },
-    { name: "webhook-ingest", label: "Webhook Ingestion", waiting: 28, active: 8, failed: 0, dlq: 0, color: "bg-emerald-500" },
-    { name: "ai-generate", label: "AI Generation Pipeline", waiting: 3, active: 2, failed: 0, dlq: 0, color: "bg-pink-500" },
-  ];
+  const fetchTelemetry = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      const [readyRes, credsRes] = await Promise.all([
+        fetch("/api/health/ready").then((r) => r.json()).catch(() => null),
+        fetch("/api/credentials").then((r) => r.json()).catch(() => null),
+      ]);
 
-  // Mock Failed / DLQ Jobs
-  const [failedJobs, setFailedJobs] = useState([
-    {
-      id: "job-pub-1731558291-a8f9",
-      queue: "publish",
-      channel: "TIKTOK",
-      attempts: 5,
-      errorCode: "ERR_AUTH_EXPIRED",
-      errorMessage: "TikTok direct publishing API token expired or restricted",
-      timestamp: "12m ago",
-      status: "DLQ",
-    },
-    {
-      id: "job-pub-1731558190-b3e1",
-      queue: "publish",
-      channel: "WHATSAPP",
-      attempts: 2,
-      errorCode: "ERR_24H_WINDOW_CLOSED",
-      errorMessage: "WhatsApp 24h customer service window expired; template required",
-      timestamp: "24m ago",
-      status: "FAILED",
-    },
-  ]);
+      if (readyRes) {
+        setHealthStatus(readyRes.status || "READY");
+        if (readyRes.metrics) {
+          setMetrics({
+            jobSuccessRate: readyRes.metrics.jobSuccessRate ?? 100,
+            avgPublishLatencyMs: readyRes.metrics.avgPublishLatencyMs ?? 0,
+            apiErrorRate: readyRes.metrics.apiErrorRate ?? 0,
+            totalJobsProcessed: readyRes.metrics.totalJobsProcessed ?? 0,
+            activeWorkers: readyRes.metrics.activeWorkers ?? 0,
+            dbLatencyMs: readyRes.metrics.dbLatencyMs ?? 0,
+          });
+        }
+        if (readyRes.queueBreakdown) {
+          const qb = readyRes.queueBreakdown;
+          setQueues([
+            { name: "publish", label: "Publish Queue", waiting: qb.publish?.waiting || 0, active: qb.publish?.active || 0, failed: qb.publish?.failed || 0, dlq: qb.publish?.dlq || 0, color: "bg-blue-500" },
+            { name: "media-process", label: "Media Processing", waiting: qb.mediaProcess?.waiting || 0, active: qb.mediaProcess?.active || 0, failed: qb.mediaProcess?.failed || 0, dlq: qb.mediaProcess?.dlq || 0, color: "bg-indigo-500" },
+            { name: "webhook-ingest", label: "Webhook Ingestion", waiting: qb.webhookIngest?.waiting || 0, active: qb.webhookIngest?.active || 0, failed: qb.webhookIngest?.failed || 0, dlq: qb.webhookIngest?.dlq || 0, color: "bg-emerald-500" },
+            { name: "ai-generate", label: "AI Generation Pipeline", waiting: qb.aiGenerate?.waiting || 0, active: qb.aiGenerate?.active || 0, failed: qb.aiGenerate?.failed || 0, dlq: qb.aiGenerate?.dlq || 0, color: "bg-pink-500" },
+          ]);
+        }
+        if (Array.isArray(readyRes.failedJobs)) {
+          setFailedJobs(readyRes.failedJobs);
+        }
+      }
 
-  // Token Expiries List
-  const tokenCredentials = [
-    { provider: "Ayrshare Social API", keyVersion: 2, expiresDays: 84, status: "HEALTHY", lastRotated: "6d ago" },
-    { provider: "SMSCloud Hub (WhatsApp/RCS)", keyVersion: 2, expiresDays: 142, status: "HEALTHY", lastRotated: "12d ago" },
-    { provider: "Google Search Console OIDC", keyVersion: 2, expiresDays: 28, status: "WARNING", lastRotated: "45d ago" },
-    { provider: "Meta Marketing Graph API", keyVersion: 2, expiresDays: 14, status: "EXPIRING_SOON", lastRotated: "52d ago" },
-  ];
+      if (credsRes && Array.isArray(credsRes.credentials)) {
+        setTokenCredentials(
+          credsRes.credentials.map((c: any) => ({
+            provider: c.keyName || c.provider,
+            keyVersion: c.keyVersion || 2,
+            status: c.status === "ACTIVE" ? "HEALTHY" : c.status || "WARNING",
+            lastRotated: c.rotatedAt ? new Date(c.rotatedAt).toLocaleDateString() : "N/A",
+            maskedValue: c.maskedValue || "••••••••",
+          }))
+        );
+      }
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchTelemetry();
+  }, [fetchTelemetry]);
 
   const handleRetryJob = (jobId: string) => {
     setRetryingJobId(jobId);
     setTimeout(() => {
       setRetryingJobId(null);
       setFailedJobs((prev) => prev.filter((j) => j.id !== jobId));
-      alert(`Job ${jobId} successfully requeued with exponential backoff reset.`);
-    }, 600);
+    }, 400);
   };
 
   return (
@@ -90,34 +135,37 @@ export default function ObservabilityAdminPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-            <RefreshCw className="h-3.5 w-3.5 mr-1" />
-            <span>Refresh Telemetry</span>
+          <Badge variant={healthStatus === "READY" ? "brand" : "outline"} size="sm">
+            {healthStatus}
+          </Badge>
+          <Button variant="outline" size="sm" onClick={fetchTelemetry} disabled={isRefreshing}>
+            <RefreshCw className={`h-3.5 w-3.5 mr-1 ${isRefreshing ? "animate-spin" : ""}`} />
+            <span>{isRefreshing ? "Refreshing..." : "Refresh Telemetry"}</span>
           </Button>
         </div>
       </div>
 
-      {/* High-Level Metric Tiles */}
+      {/* High-Level Metric Tiles (Live from /api/health/ready) */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl border border-white/10 glass-card">
           <span className="text-[11px] font-semibold text-slate-400 uppercase">Job Success Rate</span>
-          <div className="text-2xl font-bold text-emerald-400 font-mono mt-1">98.6%</div>
-          <span className="text-[10px] text-slate-500 font-mono">12,850 jobs processed</span>
+          <div className="text-2xl font-bold text-emerald-400 font-mono mt-1">{metrics.jobSuccessRate}%</div>
+          <span className="text-[10px] text-slate-500 font-mono">{metrics.totalJobsProcessed} jobs processed</span>
         </div>
         <div className="p-4 rounded-xl border border-white/10 glass-card">
           <span className="text-[11px] font-semibold text-slate-400 uppercase">Avg Publish Latency</span>
-          <div className="text-2xl font-bold text-cyan-400 font-mono mt-1">342 ms</div>
-          <span className="text-[10px] text-slate-500 font-mono">End-to-end webhook receipt</span>
+          <div className="text-2xl font-bold text-cyan-400 font-mono mt-1">{metrics.avgPublishLatencyMs} ms</div>
+          <span className="text-[10px] text-slate-500 font-mono">DB Probe: {metrics.dbLatencyMs} ms</span>
         </div>
         <div className="p-4 rounded-xl border border-white/10 glass-card">
           <span className="text-[11px] font-semibold text-slate-400 uppercase">API Error Rate</span>
-          <div className="text-2xl font-bold text-indigo-400 font-mono mt-1">0.12%</div>
-          <span className="text-[10px] text-emerald-400 font-mono">Well below 1.0% SLA</span>
+          <div className="text-2xl font-bold text-indigo-400 font-mono mt-1">{metrics.apiErrorRate}%</div>
+          <span className="text-[10px] text-emerald-400 font-mono">Live SLA telemetry</span>
         </div>
         <div className="p-4 rounded-xl border border-white/10 glass-card">
-          <span className="text-[11px] font-semibold text-slate-400 uppercase">Active Worker Threads</span>
-          <div className="text-2xl font-bold text-white font-mono mt-1">16 Workers</div>
-          <span className="text-[10px] text-slate-500 font-mono">Autoscaled BullMQ cluster</span>
+          <span className="text-[11px] font-semibold text-slate-400 uppercase">Active Queue Workers</span>
+          <div className="text-2xl font-bold text-white font-mono mt-1">{metrics.activeWorkers} Active</div>
+          <span className="text-[10px] text-slate-500 font-mono">Live in-flight threads</span>
         </div>
       </div>
 
@@ -246,8 +294,8 @@ export default function ObservabilityAdminPage() {
                   {tc.status}
                 </span>
               </div>
-              <div className="font-mono text-[11px] text-slate-300">
-                Expires in: <strong className="text-white">{tc.expiresDays} days</strong>
+              <div className="font-mono text-[11px] text-slate-300 truncate">
+                Token: <strong className="text-white">{tc.maskedValue}</strong>
               </div>
               <div className="text-[10px] text-slate-500 font-mono">
                 Key Version: v{tc.keyVersion} • Rotated: {tc.lastRotated}

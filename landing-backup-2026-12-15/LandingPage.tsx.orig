@@ -1,0 +1,97 @@
+"use client";
+
+import { motion } from "framer-motion";
+import { Zap, Shield, BarChart3, Users, ChevronDown } from "lucide-react";
+import { useState } from "react";
+
+interface LandingPageProps {
+  onGetStarted?: () => void;
+  onViewDemo?: () => void;
+}
+
+const features = [
+  { icon: Zap, title: "Smart Automation", desc: "Automate your workflows across platforms effortlessly." },
+  { icon: Shield, title: "Enterprise Security", desc: "Bank-grade encryption for your sensitive brand data." },
+  { icon: BarChart3, title: "Deep Analytics", desc: "Gain insights with real-time marketing metrics." },
+  { icon: Users, title: "Collaborative Teams", desc: "Manage multi-tenant workspaces with ease." },
+];
+
+export const LandingPage = ({ onGetStarted, onViewDemo }: LandingPageProps) => {
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
+
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-[#060913] text-slate-900 dark:text-slate-100 overflow-x-hidden">
+      {/* Hero Section */}
+      <section className="flex flex-col items-center justify-center min-h-[80vh] px-4 relative">
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-blue-500/10 rounded-full blur-[120px]" />
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="text-center space-y-6 z-10"
+        >
+          <h1 className="text-5xl md:text-7xl font-extrabold tracking-tight">
+            Manage Your <span className="text-[var(--brand-primary)]">Brand</span>
+            <br /> with Intelligence.
+          </h1>
+          <p className="max-w-2xl mx-auto text-xl text-slate-600 dark:text-slate-400">
+            OmniBrand OS gives you the power to automate, publish, and measure your entire marketing ecosystem in one secure, multi-tenant enterprise platform.
+          </p>
+          <div className="flex gap-4 justify-center pt-4">
+            <button onClick={onGetStarted} className="px-8 py-4 bg-[var(--brand-primary)] text-white font-bold rounded-xl shadow-lg hover:opacity-90 transition">Get Started</button>
+            <button onClick={onViewDemo} className="px-8 py-4 bg-slate-200 dark:bg-slate-800 font-bold rounded-xl transition">Sign In / Demo</button>
+          </div>
+        </motion.div>
+      </section>
+
+      {/* Features Grid */}
+      <section className="py-20 px-4 container mx-auto">
+        <h2 className="text-4xl font-bold text-center mb-12">Platform Features</h2>
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {features.map((f, i) => (
+            <motion.div key={i} whileHover={{ y: -10 }} className="p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-white/10 shadow-sm hover:shadow-xl transition">
+              <f.icon className="w-10 h-10 text-[var(--brand-primary)] mb-4" />
+              <h3 className="text-xl font-bold mb-2">{f.title}</h3>
+              <p className="text-slate-500">{f.desc}</p>
+            </motion.div>
+          ))}
+        </div>
+      </section>
+
+      {/* Pricing Section */}
+      <section className="py-20 bg-slate-100 dark:bg-[#0b0e1a]">
+        <div className="container mx-auto px-4 text-center">
+          <h2 className="text-4xl font-bold mb-12">Simple Pricing</h2>
+          <div className="max-w-lg mx-auto p-8 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-white/10 shadow-2xl">
+            <h3 className="text-2xl font-bold mb-4">Enterprise Pro</h3>
+            <p className="text-5xl font-extrabold mb-6">$99<span className="text-lg text-slate-500 font-normal">/mo</span></p>
+            <ul className="text-left space-y-3 mb-8 text-slate-600 dark:text-slate-400">
+              <li>✓ Full Omni-Channel Access</li>
+              <li>✓ Priority Enterprise Support</li>
+              <li>✓ Advanced Analytics</li>
+            </ul>
+            <button onClick={onGetStarted} className="w-full py-4 bg-[var(--brand-primary)] text-white font-bold rounded-xl">Choose Plan</button>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ Section */}
+      <section className="py-20 container mx-auto px-4">
+        <h2 className="text-4xl font-bold text-center mb-12">Frequently Asked</h2>
+        <div className="max-w-2xl mx-auto space-y-4">
+          {[
+            { q: "What is OmniBrand OS?", a: "A multi-tenant enterprise platform for marketing." },
+            { q: "Can I cancel anytime?", a: "Yes, our plans are month-to-month." }
+          ].map((item, i) => (
+            <div key={i} className="border border-slate-200 dark:border-white/10 rounded-xl overflow-hidden">
+              <button onClick={() => setOpenFaq(openFaq === i ? null : i)} className="w-full p-6 flex justify-between items-center font-bold">
+                {item.q} <ChevronDown className={openFaq === i ? "rotate-180" : ""} />
+              </button>
+              {openFaq === i && <div className="p-6 pt-0 text-slate-500">{item.a}</div>}
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+};

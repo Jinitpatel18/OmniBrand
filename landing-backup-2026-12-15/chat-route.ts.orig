@@ -1,0 +1,23 @@
+import { NextResponse } from "next/server";
+
+export async function POST(req: Request) {
+  try {
+    const { message } = await req.json();
+
+    // 1. In a production scenario, you would perform RAG here:
+    // - Retrieve relevant content from your vector store (or local doc files)
+    // - Construct a prompt with that context
+    // - Call an LLM API (e.g., Anthropic Messages API or OpenAI)
+
+    // 2. Placeholder logic:
+    // You can connect your existing Supabase/Prisma services here
+    // to answer questions about users, campaigns, or assets.
+
+    const response = `I processed your request: "${message}".
+    In the future, I will use your project's internal data (campaigns, brands, settings) to answer this accurately.`;
+
+    return NextResponse.json({ response });
+  } catch (error) {
+    return NextResponse.json({ error: "Failed to process chat" }, { status: 500 });
+  }
+}

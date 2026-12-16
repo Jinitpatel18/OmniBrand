@@ -119,6 +119,15 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
         caption:
           repurposedVariants[platform]?.caption ||
           "Campaign announcement flight dispatched through OmniBrand OS.",
+        metrics: {
+          views: 0,
+          likes: 0,
+          comments: 0,
+          shares: 0,
+          clicks: 0,
+          engagementRate: 0,
+          postUrl: `https://${platform.toLowerCase()}.com/post/${Date.now()}`,
+        },
       }));
 
       // Add to store

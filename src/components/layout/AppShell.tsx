@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { CampaignComposerWizard } from "@/features/composer/components/CampaignComposerWizard";
 import { SettingsModal } from "@/components/modals/SettingsModal";
 import { AuthPortal } from "@/components/auth/AuthPortal";
 import { OnboardingWizard } from "@/components/auth/OnboardingWizard";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useAppStore } from "@/store";
 import { cn } from "@/lib/utils";
 
@@ -21,13 +23,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     login,
   } = useAppStore();
   const [mounted, setMounted] = useState(false);
+  const pathname = usePathname();
 
+  // 1. Initial Data & Session Sync (Mount only - eliminates infinite polling loops)
   useEffect(() => {
     setMounted(true);
 
-    // Sync tenancy data (organizations, workspaces, brands) from Supabase
-    const { fetchTenancyData } = useAppStore.getState();
-    fetchTenancyData();
+    // Sync tenancy data (organizations, workspaces, brands) once on mount
+    useAppStore.getState().fetchTenancyData();
 
     // Sync session from Supabase/server cookies if available
     fetch("/api/auth/session")
@@ -41,8 +44,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }
       })
       .catch(() => {});
+  }, [login]);
 
-    // Apply theme
+  // 2. Theme synchronization
+  useEffect(() => {
     if (theme === "dark") {
       document.documentElement.classList.add("dark");
       document.documentElement.classList.remove("light");
@@ -50,13 +55,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       document.documentElement.classList.remove("dark");
       document.documentElement.classList.add("light");
     }
+  }, [theme]);
 
-    // Apply active brand colors
+  // 3. Active brand CSS tokens synchronization
+  useEffect(() => {
     const activeBrand = brands.find((b) => b.id === activeBrandId) || brands[0];
     if (activeBrand) {
       applyBrandColorsToDom(activeBrand);
     }
-  }, [theme, brands, activeBrandId, applyBrandColorsToDom]);
+  }, [brands, activeBrandId, applyBrandColorsToDom]);
 
   if (!mounted) {
     // Avoid hydration layout flash
@@ -67,8 +74,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // User Journey Gate: if not authenticated, display enterprise Sign In / Sign Up portal
+  // User Journey Gate: allow Landing Page on "/" when unauthenticated; gate all other app routes
   if (!isAuthenticated) {
+    if (pathname === "/") {
+      return <ErrorBoundary>{children}</ErrorBoundary>;
+    }
     return <AuthPortal />;
   }
 
@@ -98,7 +108,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <TopBar />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          {children}
+          <ErrorBoundary>{children}</ErrorBoundary>
         </main>
       </div>
 

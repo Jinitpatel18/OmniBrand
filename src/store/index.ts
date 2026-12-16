@@ -556,6 +556,8 @@ export const useAppStore = create<AppStore>()(
       },
 
       seedSampleData: () => {
+        // Demo seeding must never overwrite a real tenant in production.
+        if (process.env.NODE_ENV === "production") return;
         set({
           organization: MOCK_ORGANIZATION,
           workspaces: MOCK_WORKSPACES,

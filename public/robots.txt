@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /brand-workspace
+Disallow: /social-hub
+Disallow: /content-studio
+Disallow: /campaign-manager
+Disallow: /omnichannel-hub
+Disallow: /ai-agent-centre
+Disallow: /customer-crm
+Disallow: /analytics-roi
+Disallow: /seo-geo
+Disallow: /automation-centre

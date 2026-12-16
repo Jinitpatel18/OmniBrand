@@ -1,0 +1,331 @@
+"use client";
+
+/**
+ * OmniBrand OS landing page (replaces the 2026-12-13 version; original
+ * backed up to landing-backup-2026-12-15/LandingPage.tsx.orig).
+ *
+ * Design: the product's own brand kit — ink #060913, brand blue
+ * #3B82F6, accent rose #F43F5E, amber #F59E0B — in Plus Jakarta Sans
+ * (already loaded in globals.css) with JetBrains Mono reserved for
+ * data. The memorable element is the 3D orbit scene: one Brand prism
+ * (Organisation → Workspace → Brand) with every channel orbiting it.
+ * All product claims are sourced from this repo (README, handover
+ * report, package.json, prisma/schema.prisma) — see
+ * src/lib/landing/project-data.ts.
+ */
+
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import {
+  ArrowRight,
+  BarChart3,
+  Bot,
+  CalendarClock,
+  Check,
+  ChevronDown,
+  Globe,
+  Megaphone,
+  Palette,
+  Radio,
+  Search,
+  Share2,
+  ShieldCheck,
+  Users2,
+  Workflow,
+  Zap,
+} from "lucide-react";
+import { OrbitScene } from "./OrbitScene";
+import { AnalyticsDashboard } from "./AnalyticsDashboard";
+import { PRODUCT_MODULES, trackEvent } from "@/lib/landing/project-data";
+
+interface LandingPageProps {
+  onGetStarted?: () => void;
+  onViewDemo?: () => void;
+}
+
+const MODULE_ICONS = [Palette, Share2, Zap, Megaphone, Radio, Bot, Users2, BarChart3, Search, Workflow];
+
+const COMPOSER_STEPS = [
+  { title: "Pick the brand", desc: "Brand selector loads that brand's kit — colours, fonts, tone, audience, do-not-say list." },
+  { title: "Choose platform & aspect", desc: "Native cards per network, sized correctly for each surface before you create." },
+  { title: "Create in the AI studio", desc: "Gemini copy and hashtags plus visual variants — every output inherits the brand tokens, rate-limited and credit-metered." },
+  { title: "Preview & approve", desc: "Payload inspector and revision drawer; nothing dispatches without human approval where you require it." },
+  { title: "Schedule & connect", desc: "Post now or schedule — jobs persist in publish_jobs and the worker publishes due Meta/Ayrshare work with idempotency and backoff." },
+];
+
+const COMPARISON: { capability: string; omni: string; others: string }[] = [
+  { capability: "Multi-brand isolation", omni: "Organisation → Workspace → Brand, built in", others: "Folders, or enterprise tiers only" },
+  { capability: "AI that sounds like the brand", omni: "Token-injected studio (tone, colours, audience)", others: "Generic caption writers" },
+  { capability: "Social + WhatsApp/RCS/SMS", omni: "One hub, behind a consent & 24-hour-window policy gate", others: "Social-only or email-only" },
+  { capability: "Revenue attribution", omni: "4 models: First, Last, Linear, Position-Based", others: "Engagement counts" },
+  { capability: "Security & audit", omni: "AES-256-GCM tokens · RBAC · persistent audit logs", others: "Top enterprise plans" },
+];
+
+const FAQS = [
+  { q: "What exactly is OmniBrand OS?", a: "A multi-tenant marketing & customer-engagement operating system: one login holds your Organisation, its Workspaces and each Brand, with social publishing, omnichannel messaging, AI content, CRM, SEO/GEO, automation and revenue attribution in a single Next.js app." },
+  { q: "Which channels can I publish to today?", a: "Facebook Pages and Instagram Professional accounts go end-to-end via the direct Meta Graph API (OAuth connect, encrypted tokens, post-now and scheduled posts). Ayrshare covers additional networks, and WhatsApp/RCS/SMS/email dispatch sits behind the omnichannel policy gate. LinkedIn/X/TikTok live posting is roadmap Phase 4." },
+  { q: "How is my data kept separate from other customers?", a: "Tenant isolation is enforced twice: middleware checks the workspace from your session, and every Prisma query is workspace-scoped across all 11 data models. Roles (Owner → Viewer) are database-backed, tokens are AES-256-GCM encrypted, and actions land in persistent audit logs." },
+  { q: "What does it cost?", a: "Enterprise Pro is listed at $99/month with full omnichannel access and advanced analytics. In-code billing enforcement (Stripe, seat limits, credit top-ups) is Phase 5 on the roadmap; the GTM plan targets a 14-day sandbox trial (1 brand, 1,000 AI credits) for evaluation." },
+  { q: "Can I try it before committing?", a: "Yes — Get started provisions a real workspace in about 10 seconds (user, organisation, workspace, Owner membership and a Starter Brand). Developers can also run it locally with Node 20 + Prisma, or via Docker Compose with Postgres, Redis and MinIO included." },
+  { q: "How finished is the product?", a: "The December 2026 handover report rates the core platform ~90–95% complete: strict TypeScript, lint and the 6-suite test pack passing, production build green. Remaining polish is mostly live OAuth for newer channel adapters and full browser E2E against staging." },
+];
+
+export const LandingPage = ({ onGetStarted, onViewDemo }: LandingPageProps) => {
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [getStarted, trackDemo] = [
+    () => { trackEvent("hero_cta_click", { cta: "get_started" }); onGetStarted?.(); },
+    () => { trackEvent("hero_cta_click", { cta: "demo" }); onViewDemo?.(); },
+  ];
+
+  useEffect(() => {
+    trackEvent("landing_view", { page: "landing" });
+  }, []);
+
+  return (
+    <div className="min-h-screen overflow-x-hidden bg-[#060913] text-slate-100 antialiased">
+      {/* Header */}
+      <header className="sticky top-0 z-40 border-b border-white/5 bg-[#060913]/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <a href="#top" className="flex items-center gap-2.5" aria-label="OmniBrand OS home">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3B82F6] shadow-[0_0_25px_-5px_#3B82F6]">
+              <ShieldCheck className="h-5 w-5 text-white" />
+            </span>
+            <span className="text-base font-extrabold tracking-tight text-white">
+              OmniBrand <span className="ml-1 rounded bg-[#3B82F6]/15 px-1.5 py-0.5 align-middle font-mono text-[10px] font-bold text-blue-300">OS</span>
+            </span>
+          </a>
+          <nav className="hidden items-center gap-7 text-sm font-semibold text-slate-400 md:flex" aria-label="Page sections">
+            <a className="hover:text-white" href="#modules">Modules</a>
+            <a className="hover:text-white" href="#how">How it works</a>
+            <a className="hover:text-white" href="#analytics">Analytics</a>
+            <a className="hover:text-white" href="#pricing">Pricing</a>
+            <a className="hover:text-white" href="#faq">FAQ</a>
+          </nav>
+          <div className="flex items-center gap-2">
+            <button onClick={trackDemo} className="rounded-lg px-3.5 py-2 text-sm font-bold text-slate-300 transition hover:bg-white/5 hover:text-white">
+              Sign in / Demo
+            </button>
+            <button onClick={getStarted} className="rounded-lg bg-[#3B82F6] px-4 py-2 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition hover:bg-blue-500">
+              Get started
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main id="top">
+        {/* Hero — copy left, 3D orbit right */}
+        <section className="relative">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(720px_420px_at_78%_18%,rgba(59,130,246,0.16),transparent),radial-gradient(560px_360px_at_8%_90%,rgba(244,63,94,0.08),transparent)]" aria-hidden="true" />
+          <div className="relative mx-auto grid max-w-6xl items-center gap-4 px-4 pb-16 pt-14 sm:px-6 lg:grid-cols-2 lg:pb-24 lg:pt-20">
+            <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, ease: "easeOut" }}>
+              <h1 className="text-[42px] font-extrabold leading-[1.04] tracking-tight text-white sm:text-6xl">
+                Every brand you run.<br />
+                Every channel that matters.<br />
+                <span className="text-blue-400">One operating system.</span>
+              </h1>
+              <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-400">
+                Create once, publish everywhere, engage intelligently and measure revenue — social,
+                WhatsApp/RCS/SMS, AI content, CRM, SEO and attribution in one multi-tenant platform
+                where the AI always sounds like the brand it is writing for.
+              </p>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <button onClick={getStarted} className="inline-flex items-center gap-2 rounded-xl bg-[#3B82F6] px-6 py-3.5 text-base font-bold text-white shadow-xl shadow-blue-600/30 transition hover:bg-blue-500">
+                  Create your workspace <ArrowRight className="h-4 w-4" />
+                </button>
+                <button onClick={trackDemo} className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-6 py-3.5 text-base font-bold text-slate-100 transition hover:bg-white/10">
+                  Sign in / live demo
+                </button>
+              </div>
+              <p className="mt-4 text-sm text-slate-500">
+                Workspace provisions in seconds — organisation, workspace, Owner role and Starter Brand included.
+              </p>
+              <dl className="mt-10 grid max-w-xl grid-cols-3 gap-4 border-t border-white/10 pt-6">
+                {[
+                  ["12", "app pages"],
+                  ["33", "API routes"],
+                  ["10", "product modules"],
+                  ["4", "attribution models"],
+                  ["6", "user roles"],
+                  ["11", "data models"],
+                ].map(([v, l]) => (
+                  <div key={l}>
+                    <dd className="font-mono text-2xl font-bold text-white">{v}</dd>
+                    <dt className="text-xs text-slate-500">{l}</dt>
+                  </div>
+                ))}
+              </dl>
+            </motion.div>
+            <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.7, ease: "easeOut" }}>
+              <OrbitScene />
+              <p className="mt-2 text-center font-mono text-[11px] text-slate-600">
+                Organisation → Workspace → Brand, on one isolated tenant. Move your mouse — the system tilts.
+              </p>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* Modules */}
+        <section id="modules" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 lg:py-20">
+          <h2 className="max-w-2xl text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Ten modules, one login — no duct-taped tools</h2>
+          <p className="mt-4 max-w-2xl leading-relaxed text-slate-400">
+            Agencies usually pay separately for scheduling, AI copy, CRM and analytics. Here they share the
+            same brand kit, the same contacts and the same revenue attribution.
+          </p>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {PRODUCT_MODULES.map((mod, i) => {
+              const Icon = MODULE_ICONS[i % MODULE_ICONS.length];
+              return (
+                <article key={mod.route} className="group rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-blue-400/40 hover:bg-white/[0.05]">
+                  <Icon className="h-6 w-6 text-blue-400" aria-hidden="true" />
+                  <h3 className="mt-3 font-bold text-white">{mod.name}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{mod.blurb}</p>
+                  <p className="mt-3 font-mono text-[11px] text-slate-600">{mod.channels.join(" · ")}</p>
+                  <button
+                    onClick={() => { trackEvent("module_card_click", { module: mod.name }); getStarted(); }}
+                    className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-blue-300 hover:text-blue-200"
+                  >
+                    Open in demo <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* How it works — the real 5-step composer sequence */}
+        <section id="how" className="scroll-mt-20 border-y border-white/5 bg-white/[0.02]">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
+            <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">From brief to scheduled post in five steps</h2>
+            <p className="mt-4 max-w-2xl leading-relaxed text-slate-400">
+              This is the actual Campaign Composer flow shipped in the app — brand first, AI second,
+              approval before anything leaves the building.
+            </p>
+            <ol className="mt-10 grid gap-4 md:grid-cols-5">
+              {COMPOSER_STEPS.map((s, i) => (
+                <li key={s.title} className="rounded-2xl border border-white/10 bg-[#0B1020] p-5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#3B82F6]/15 font-mono text-sm font-bold text-blue-300">{i + 1}</span>
+                  <h3 className="mt-3 font-bold text-white">{s.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{s.desc}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-6 flex items-center gap-2 text-sm text-slate-500">
+              <CalendarClock className="h-4 w-4 text-blue-400" aria-hidden="true" />
+              Scheduled work is durable: jobs live in Postgres and a worker publishes them due — restarts don&apos;t lose posts.
+            </p>
+          </div>
+        </section>
+
+        {/* Analytics */}
+        <section id="analytics" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 lg:py-20">
+          <h2 className="max-w-2xl text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Analytics you can audit</h2>
+          <p className="mt-4 max-w-2xl leading-relaxed text-slate-400">
+            No invented vanity numbers. The dashboard below is computed from this repository; the
+            funnel tab shows the go-to-market targets from the project report, labelled as targets,
+            with tracking hooks ready for real traffic.
+          </p>
+          <div className="mt-8">
+            <AnalyticsDashboard />
+          </div>
+        </section>
+
+        {/* Comparison */}
+        <section className="border-y border-white/5 bg-white/[0.02]">
+          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
+            <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Why teams consolidate onto OmniBrand</h2>
+            <div className="mt-8 overflow-x-auto rounded-2xl border border-white/10">
+              <table className="w-full min-w-[640px] text-left text-sm">
+                <thead>
+                  <tr className="bg-white/5 text-slate-300">
+                    <th className="px-5 py-3.5 font-bold">Capability</th>
+                    <th className="px-5 py-3.5 font-bold text-blue-300">OmniBrand OS</th>
+                    <th className="px-5 py-3.5 font-bold">Typical point tools</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARISON.map((r) => (
+                    <tr key={r.capability} className="border-t border-white/5">
+                      <th className="px-5 py-3.5 font-semibold text-white">{r.capability}</th>
+                      <td className="px-5 py-3.5 text-slate-300">{r.omni}</td>
+                      <td className="px-5 py-3.5 text-slate-500">{r.others}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        {/* Pricing */}
+        <section id="pricing" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 lg:py-20">
+          <h2 className="text-center text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Simple pricing</h2>
+          <div className="mx-auto mt-10 max-w-lg rounded-3xl border border-blue-400/30 bg-[#0B1020] p-8 shadow-[0_0_60px_-18px_#3B82F6]">
+            <h3 className="text-xl font-extrabold text-white">Enterprise Pro</h3>
+            <p className="mt-3 text-5xl font-extrabold text-white">$99<span className="text-lg font-normal text-slate-500">/month</span></p>
+            <ul className="mt-7 space-y-3 text-slate-300">
+              {[
+                "Full omnichannel access — social, WhatsApp/RCS, SMS, email",
+                "Brand-token AI studio with credit metering",
+                "Advanced analytics & 4-model revenue attribution",
+                "Multi-tenant workspaces with role-based access",
+                "Priority enterprise support",
+              ].map((f) => (
+                <li key={f} className="flex gap-2.5 text-sm leading-relaxed">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" /> {f}
+                </li>
+              ))}
+            </ul>
+            <button
+              onClick={() => { trackEvent("pricing_cta_click", { plan: "enterprise_pro" }); getStarted(); }}
+              className="mt-8 w-full rounded-xl bg-[#3B82F6] py-3.5 font-bold text-white transition hover:bg-blue-500"
+            >
+              Choose Enterprise Pro
+            </button>
+            <p className="mt-4 text-center text-xs leading-relaxed text-slate-500">
+              Billing enforcement (Stripe, seats, credit top-ups) is roadmap Phase 5 — evaluate with a
+              workspace or the planned 14-day sandbox first.
+            </p>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section id="faq" className="mx-auto max-w-3xl scroll-mt-20 px-4 pb-20 sm:px-6">
+          <h2 className="text-center text-3xl font-extrabold tracking-tight text-white">Frequently asked</h2>
+          <div className="mt-8 space-y-3">
+            {FAQS.map((item, i) => (
+              <div key={item.q} className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
+                <button
+                  onClick={() => { setOpenFaq(openFaq === i ? null : i); trackEvent("faq_open", { index: i }); }}
+                  aria-expanded={openFaq === i}
+                  className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left font-bold text-white"
+                >
+                  {item.q}
+                  <ChevronDown className={`h-5 w-5 shrink-0 text-slate-400 transition-transform ${openFaq === i ? "rotate-180" : ""}`} aria-hidden="true" />
+                </button>
+                {openFaq === i && <p className="px-6 pb-6 leading-relaxed text-slate-400">{item.a}</p>}
+              </div>
+            ))}
+          </div>
+          <p className="mt-8 flex flex-wrap items-center justify-center gap-2 text-center text-sm text-slate-500">
+            <Globe className="h-4 w-4 text-blue-400" aria-hidden="true" />
+            Still curious? The chat button (bottom right) knows this project file by file.
+          </p>
+        </section>
+
+        {/* Final CTA */}
+        <section className="border-t border-white/5 bg-[radial-gradient(640px_320px_at_50%_0%,rgba(59,130,246,0.14),transparent)]">
+          <div className="mx-auto max-w-6xl px-4 py-16 text-center sm:px-6">
+            <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">Stop juggling five marketing tools.</h2>
+            <p className="mx-auto mt-4 max-w-xl text-slate-400">Bring your brands into one workspace and let the composer, policy gate and attribution do the joining-up.</p>
+            <button onClick={getStarted} className="mt-8 inline-flex items-center gap-2 rounded-xl bg-[#3B82F6] px-7 py-3.5 font-bold text-white shadow-xl shadow-blue-600/30 transition hover:bg-blue-500">
+              Get started <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+          <footer className="border-t border-white/5 py-8 text-center text-xs text-slate-600">
+            OmniBrand OS · Next.js 14 · TypeScript · Supabase + Prisma · Landing rebuilt 2026-12-15 — analytics computed from the repo, targets labelled as targets.
+          </footer>
+        </section>
+      </main>
+    </div>
+  );
+};

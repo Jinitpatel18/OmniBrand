@@ -1,0 +1,47 @@
+import type { Metadata } from "next";
+import Script from "next/script";
+import "./globals.css";
+import { AppShell } from "@/components/layout/AppShell";
+
+const GA4_ID = process.env.NEXT_PUBLIC_GA4_ID;
+const PLAUSIBLE_DOMAIN = process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN;
+
+export const metadata: Metadata = {
+  title: "OmniBrand OS — The Unified AI-Powered Marketing & Customer Engagement Platform",
+  description:
+    "Create once. Publish everywhere. Engage intelligently. Measure everything. Multi-tenant enterprise platform for modern brands and agencies.",
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en" className="light">
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+      </head>
+      <body className="antialiased bg-slate-50 text-slate-900 dark:bg-[#060913] dark:text-slate-100 min-h-screen">
+        <AppShell>{children}</AppShell>
+        {/* Landing analytics — no-ops until IDs are set in .env (docs/landing-analytics.md) */}
+        {GA4_ID ? (
+          <>
+            <Script src={`https://www.googletagmanager.com/gtag/js?id=${GA4_ID}`} strategy="afterInteractive" />
+            <Script id="ga4-init" strategy="afterInteractive">
+              {`window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${GA4_ID}');`}
+            </Script>
+          </>
+        ) : null}
+        {PLAUSIBLE_DOMAIN ? (
+          <Script
+            src="https://plausible.io/js/script.js"
+            data-domain={PLAUSIBLE_DOMAIN}
+            strategy="afterInteractive"
+          />
+        ) : null}
+      </body>
+    </html>
+  );
+}
+

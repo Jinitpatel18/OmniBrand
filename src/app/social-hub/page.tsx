@@ -17,8 +17,13 @@ import {
   Link as LinkIcon,
   Globe,
   Radio,
+  Info,
+  X,
 } from "lucide-react";
 import { formatNumber, formatDate } from "@/lib/utils";
+import { SocialEngagementFeed } from "@/features/social/components/SocialEngagementFeed";
+import { MetaConnectPanel } from "@/features/social/components/MetaConnectPanel";
+import { Heart, Layers } from "lucide-react";
 
 const PLATFORM_CONNECTORS: Array<{
   platform: Platform;
@@ -84,6 +89,8 @@ export default function SocialHubPage() {
   const [filter, setFilter] = useState<"ALL" | "PUBLISH" | "READ" | "RESTRICTED">("ALL");
   const [connectingPlatform, setConnectingPlatform] = useState<Platform | null>(null);
   const [syncStatusMsg, setSyncStatusMsg] = useState<string | null>(null);
+  const [showNotice, setShowNotice] = useState(true);
+  const [subTab, setSubTab] = useState<"ACCOUNTS" | "ENGAGEMENT_FEED">("ACCOUNTS");
 
   const accounts = activeBrand?.socialAccounts || [];
   const filteredAccounts = accounts.filter((acc) => {
@@ -173,34 +180,82 @@ export default function SocialHubPage() {
         </div>
       )}
 
-      {/* Non-negotiable Guardrail Notice */}
-      <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 flex items-start gap-3 text-xs text-amber-900 dark:text-amber-200 shadow-xs">
-        <ShieldAlert className="h-4 w-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
-        <div>
-          <p className="font-bold text-slate-900 dark:text-white">Platform Capability Invariant Active</p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-            OmniBrand OS explicitly displays verified platform capabilities: <strong>PUBLISH</strong>, <strong>READ</strong>, and <strong>RESTRICTED</strong>.
-            Facebook Group posting is restricted by platform policy and is blocked from dispatch.
-          </p>
-        </div>
+      {/* Direct Meta (Facebook/Instagram) Graph API connection */}
+      <MetaConnectPanel />
+
+      {/* View Mode Sub-tabs: Accounts vs Live Engagement Feed */}
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-white/10 pb-3">
+        <button
+          onClick={() => setSubTab("ACCOUNTS")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            subTab === "ACCOUNTS"
+              ? "bg-blue-600 text-white shadow-xs"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
+          }`}
+        >
+          <Layers className="h-4 w-4" />
+          <span>Connected Channels & Connectors ({accounts.length})</span>
+        </button>
+
+        <button
+          onClick={() => setSubTab("ENGAGEMENT_FEED")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            subTab === "ENGAGEMENT_FEED"
+              ? "bg-rose-600 text-white shadow-xs"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
+          }`}
+        >
+          <Heart className="h-4 w-4" />
+          <span>Live Posts, Reels & Telemetry</span>
+          <span className="text-[10px] bg-rose-500/20 text-rose-700 dark:text-rose-200 px-1.5 py-0.5 rounded-full font-mono">
+            Likes, Comments & Shares
+          </span>
+        </button>
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        {(["ALL", "PUBLISH", "READ", "RESTRICTED"] as const).map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setFilter(tab)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
-              filter === tab
-                ? "bg-blue-600 text-white font-bold shadow-xs"
-                : "bg-white dark:bg-slate-900 text-slate-700 hover:text-slate-900 border border-slate-200 dark:text-slate-400 dark:hover:text-white dark:border-white/10"
-            }`}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
+      {subTab === "ENGAGEMENT_FEED" ? (
+        <SocialEngagementFeed />
+      ) : (
+        <>
+          {/* Enterprise Platform Capability Notice */}
+          {showNotice && (
+            <div className="p-4 rounded-2xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/40 flex items-start justify-between gap-3 text-xs text-blue-950 dark:text-blue-100 shadow-xs transition-all">
+              <div className="flex items-start gap-3">
+                <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold text-slate-900 dark:text-white">Platform Capabilities & Compliance Policy</p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                    OmniBrand OS verifies connected channel capabilities: <strong>PUBLISH</strong>, <strong>READ</strong>, and <strong>RESTRICTED</strong>.
+                    Direct Facebook Page posting is supported, while Facebook Group posting is restricted per Meta Platform API compliance.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowNotice(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 rounded-lg transition-colors shrink-0"
+                title="Dismiss notice"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          {/* Filter Bar */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {(["ALL", "PUBLISH", "READ", "RESTRICTED"] as const).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setFilter(tab)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                  filter === tab
+                    ? "bg-blue-600 text-white font-bold shadow-xs"
+                    : "bg-white dark:bg-slate-900 text-slate-700 hover:text-slate-900 border border-slate-200 dark:text-slate-400 dark:hover:text-white dark:border-white/10"
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
 
       {/* Main View Area: Empty State vs Connected Accounts Grid */}
       {accounts.length === 0 ? (
@@ -415,6 +470,8 @@ export default function SocialHubPage() {
           })}
         </div>
       )}
+      </>
+    )}
     </div>
   );
 }

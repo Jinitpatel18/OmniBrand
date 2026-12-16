@@ -1,0 +1,208 @@
+"use client";
+
+/**
+ * OmniBot — project-info chatbot.
+ *
+ * Answers locally from the knowledge base in
+ * src/lib/landing/project-data.ts (briefed on this repo: modules,
+ * stack, Meta publishing, security, pricing honesty, roadmap,
+ * codebase analytics, setup). If nothing matches, it falls back to
+ * POST /api/ai/chat, which now serves the same knowledge base
+ * server-side. The previous single-response bot is backed up to
+ * landing-backup-2026-12-15/ChatBot.tsx.orig.
+ */
+
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Bot, Send, X } from "lucide-react";
+import {
+  FALLBACK_ANSWER,
+  answerFromKnowledgeBase,
+  trackEvent,
+} from "@/lib/landing/project-data";
+
+interface ChatMsg {
+  role: "user" | "bot";
+  text: string;
+  intent?: string;
+}
+
+const QUICK_QUESTIONS = [
+  "What is OmniBrand?",
+  "Which modules does it have?",
+  "Show API & pages list",
+  "How does publishing work?",
+  "What does it cost?",
+  "Contact email?",
+  "Is it multi-tenant & secure?",
+];
+
+const WELCOME: ChatMsg = {
+  role: "bot",
+  text: "Hi, I'm OmniBot — briefed on the actual OmniBrand project in this repo, not generic marketing copy. Ask me about modules, the stack, Meta publishing, security, pricing, the roadmap, or how to run it.",
+};
+
+export const ChatBot = () => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [input, setInput] = useState("");
+  const [messages, setMessages] = useState<ChatMsg[]>([WELCOME]);
+  const [typing, setTyping] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, typing, isOpen]);
+
+  useEffect(() => {
+    if (isOpen) inputRef.current?.focus();
+  }, [isOpen]);
+
+  const ask = async (raw: string) => {
+    const q = raw.trim();
+    if (!q || typing) return;
+    setMessages((m) => [...m, { role: "user", text: q }]);
+    setInput("");
+    trackEvent("chat_question", { length: q.length });
+
+    const local = answerFromKnowledgeBase(q);
+    setTyping(true);
+    const started = Date.now();
+    try {
+      let answer: string;
+      let intent: string;
+      if (local) {
+        answer = local.answer;
+        intent = local.intent;
+      } else {
+        // Server fallback — same KB server-side; keeps behaviour if the
+        // route is later upgraded to LLM/RAG.
+        const res = await fetch("/api/ai/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: q }),
+        });
+        if (!res.ok) throw new Error(`chat api ${res.status}`);
+        const data = (await res.json()) as { response?: string };
+        answer = data.response || FALLBACK_ANSWER;
+        intent = "api-fallback";
+      }
+      // Brief thinking pause so replies don't feel instant-jarring (and
+      // never more than ~650ms).
+      const wait = Math.max(0, 420 - (Date.now() - started));
+      if (wait) await new Promise((r) => setTimeout(r, wait));
+      setMessages((m) => [...m, { role: "bot", text: answer, intent }]);
+    } catch {
+      setMessages((m) => [...m, { role: "bot", text: FALLBACK_ANSWER, intent: "fallback" }]);
+    } finally {
+      setTyping(false);
+    }
+  };
+
+  const toggle = () => {
+    setIsOpen((v) => {
+      if (!v) trackEvent("chat_open", {});
+      return !v;
+    });
+  };
+
+  return (
+    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3 sm:bottom-6 sm:right-6">
+      <AnimatePresence>
+        {isOpen && (
+          <motion.section
+            initial={{ opacity: 0, scale: 0.94, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.94, y: 16 }}
+            transition={{ duration: 0.18 }}
+            aria-label="OmniBot project assistant"
+            className="flex h-[min(560px,78vh)] w-[min(384px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#0B1020] shadow-2xl"
+          >
+            <header className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+              <p className="flex items-center gap-2.5 font-extrabold text-white">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#3B82F6]"><Bot className="text-white" size={18} /></span>
+                OmniBot
+                <span className="rounded-full bg-emerald-400/15 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">PROJECT KB</span>
+              </p>
+              <button onClick={() => setIsOpen(false)} aria-label="Close chat" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white">
+                <X size={18} />
+              </button>
+            </header>
+
+            <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
+              {messages.map((msg, i) => (
+                <div key={i} className={msg.role === "user" ? "flex justify-end" : "flex justify-start"}>
+                  <div
+                    className={`max-w-[88%] whitespace-pre-line rounded-2xl px-4 py-3 text-sm leading-relaxed ${
+                      msg.role === "user"
+                        ? "rounded-br-md bg-[#3B82F6] text-white"
+                        : "rounded-bl-md bg-white/[0.07] text-slate-200"
+                    }`}
+                  >
+                    {msg.text}
+                  </div>
+                </div>
+              ))}
+              {typing && (
+                <div className="flex justify-start" aria-label="OmniBot is typing">
+                  <div className="flex gap-1.5 rounded-2xl rounded-bl-md bg-white/[0.07] px-4 py-3">
+                    {[0, 1, 2].map((d) => (
+                      <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-blue-300" style={{ animationDelay: `${d * 140}ms` }} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-white/10 px-4 pb-2 pt-3">
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_QUESTIONS.map((q) => (
+                  <button
+                    key={q}
+                    onClick={() => void ask(q)}
+                    className="rounded-full border border-blue-300/30 bg-blue-400/10 px-2.5 py-1 text-[11px] font-semibold text-blue-200 transition hover:bg-blue-400/20"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+              <form
+                className="mt-3 flex gap-2"
+                onSubmit={(e) => { e.preventDefault(); void ask(input); }}
+              >
+                <input
+                  ref={inputRef}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Ask about OmniBrand…"
+                  aria-label="Ask OmniBot a question"
+                  className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-blue-400/60 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!input.trim() || typing}
+                  aria-label="Send question"
+                  className="rounded-xl bg-[#3B82F6] p-2.5 text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Send size={17} />
+                </button>
+              </form>
+              <p className="pb-2 pt-2 text-center font-mono text-[10px] text-slate-600">
+                Answers from repo docs · computed 2026-12-15
+              </p>
+            </div>
+          </motion.section>
+        )}
+      </AnimatePresence>
+
+      <button
+        onClick={toggle}
+        aria-expanded={isOpen}
+        aria-label={isOpen ? "Close OmniBot chat" : "Open OmniBot chat"}
+        className="flex h-14 w-14 items-center justify-center rounded-full bg-[#3B82F6] text-white shadow-xl shadow-blue-600/40 transition hover:scale-105 hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-300"
+      >
+        {isOpen ? <X size={24} /> : <Bot size={26} />}
+      </button>
+    </div>
+  );
+};

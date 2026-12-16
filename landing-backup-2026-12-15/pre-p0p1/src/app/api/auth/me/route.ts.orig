@@ -1,0 +1,32 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getSession } from "@/lib/auth/session";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+export async function GET(req: NextRequest) {
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json(
+      {
+        authenticated: false,
+        error: "Unauthorized",
+        message: "No active session found.",
+      },
+      { status: 401 }
+    );
+  }
+
+  return NextResponse.json({
+    authenticated: true,
+    user: {
+      userId: session.userId,
+      email: session.email,
+      name: session.name,
+      workspaceId: session.workspaceId,
+      organizationId: session.organizationId,
+      role: session.role,
+      mfaVerified: session.mfaVerified || false,
+    },
+  });
+}

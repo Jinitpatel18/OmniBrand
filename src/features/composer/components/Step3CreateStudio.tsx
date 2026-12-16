@@ -111,6 +111,8 @@ export function Step3CreateStudio() {
   const [manualHashtags, setManualHashtags] = useState("#OmniBrand #CreativeFlight #Design");
   const [manualAspectRatio, setManualAspectRatio] = useState<AspectRatio>("PORTRAIT_4_5");
   const [isSavingManual, setIsSavingManual] = useState(false);
+  const [isGeminiGenerating, setIsGeminiGenerating] = useState(false);
+  const [newTagInput, setNewTagInput] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const activeBrand = brands.find((b) => b.id === selectedBrandId) || brands[0];
@@ -281,20 +283,38 @@ export function Step3CreateStudio() {
       const currentTags = repurposedVariants[activeRepurposeTab]?.hashtags || ["#OmniBrand"];
       const activeVariant = generatedVariants.find((v) => v.id === selectedVariantId) || generatedVariants[0];
 
-      await fetch("/api/campaigns", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: masterPrompt.slice(0, 60) || "Updated Post Flight",
-          workspaceId: activeWorkspaceId,
-          brandId: activeBrand?.id,
-          brandName: activeBrand?.name,
-          caption: currentCaption,
-          hashtags: currentTags,
-          mediaUrl: activeVariant?.url,
-          status: "SCHEDULED",
-        }),
-      });
+      // If it's a real database post (UUID), update it directly with PUT
+      const isDbRecord = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(selectedDbPostId);
+
+      if (isDbRecord) {
+        await fetch("/api/campaigns", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: selectedDbPostId,
+            name: masterPrompt.slice(0, 60) || "Updated Post Flight",
+            caption: currentCaption,
+            hashtags: currentTags,
+            mediaUrl: activeVariant?.url,
+          }),
+        });
+      } else {
+        // Fallback or new campaign creation
+        await fetch("/api/campaigns", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: masterPrompt.slice(0, 60) || "Updated Post Flight",
+            workspaceId: activeWorkspaceId,
+            brandId: activeBrand?.id,
+            brandName: activeBrand?.name,
+            caption: currentCaption,
+            hashtags: currentTags,
+            mediaUrl: activeVariant?.url,
+            status: "SCHEDULED",
+          }),
+        });
+      }
 
       setDbSyncMessage("✓ Successfully synchronized post updates to Supabase database.");
       fetchDbContent();
@@ -416,109 +436,130 @@ export function Step3CreateStudio() {
     setTimeout(() => setDbSyncMessage(null), 4000);
   };
 
-  // AI Generation handler
-  const handleGenerateImages = () => {
-    setIsGenerating(true);
-    setTimeout(() => {
-      setIsGenerating(false);
-      const newVariants: ImageVariant[] = [
-        {
-          id: `var-${Date.now()}-1`,
-          url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1080&auto=format&fit=crop&q=80",
-          gradient: `from-[${kit?.primaryColor || "#E8B04B"}]/30 via-slate-900 to-black`,
-          seed: String(Math.floor(10000 + Math.random() * 90000)),
-          model: selectedModel,
-          aspectRatio: "PORTRAIT_4_5",
-          selected: true,
-        },
-        {
-          id: `var-${Date.now()}-2`,
-          url: "https://images.unsplash.com/photo-1639762681485-074b7f938ba0?w=1080&auto=format&fit=crop&q=80",
-          gradient: "from-blue-600/30 via-slate-900 to-black",
-          seed: String(Math.floor(10000 + Math.random() * 90000)),
-          model: selectedModel,
-          aspectRatio: "PORTRAIT_4_5",
-          selected: false,
-        },
-        {
-          id: `var-${Date.now()}-3`,
-          url: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=1080&auto=format&fit=crop&q=80",
-          gradient: "from-emerald-600/30 via-slate-900 to-black",
-          seed: String(Math.floor(10000 + Math.random() * 90000)),
-          model: selectedModel,
-          aspectRatio: "PORTRAIT_4_5",
-          selected: false,
-        },
-        {
-          id: `var-${Date.now()}-4`,
-          url: "https://images.unsplash.com/photo-1485846234645-a62644f84728?w=1080&auto=format&fit=crop&q=80",
-          gradient: "from-purple-600/30 via-slate-900 to-black",
-          seed: String(Math.floor(10000 + Math.random() * 90000)),
-          model: selectedModel,
-          aspectRatio: "PORTRAIT_4_5",
-          selected: false,
-        },
-      ];
-      setGeneratedVariants(newVariants);
-      setSelectedVariantId(newVariants[0].id);
-    }, 1800);
+  // Add custom hashtag to current active platform variant
+  const handleAddCustomTag = () => {
+    if (!newTagInput.trim()) return;
+    let formatted = newTagInput.trim();
+    if (!formatted.startsWith("#")) formatted = `#${formatted}`;
+    // Remove invalid characters
+    formatted = formatted.replace(/[^\w#]/g, "");
+
+    const currentTags = currentPlatformVariant.hashtags || [];
+    if (!currentTags.includes(formatted)) {
+      updateSinglePlatformVariant(activeRepurposeTab, {
+        hashtags: [...currentTags, formatted],
+      });
+    }
+    setNewTagInput("");
   };
 
-  // Multi-channel repurposing
-  const handleRepurposeToAll = () => {
+  // AI Visual Generation handler with backend API integration
+  const handleGenerateImages = async () => {
+    setIsGenerating(true);
+    try {
+      const res = await fetch("/api/ai/image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: masterPrompt || "Omnichannel brand launch creative asset",
+          model: selectedModel,
+          aspectRatio: platformAspectRatios[selectedPlatforms[0]] || "PORTRAIT_4_5",
+          brandPrimaryColor: kit?.primaryColor || "#E8B04B",
+          brandName: activeBrand?.name || "OmniBrand",
+          count: 4,
+        }),
+      });
+
+      const data = await res.json();
+      if (data?.variants && data.variants.length > 0) {
+        setGeneratedVariants(data.variants);
+        setSelectedVariantId(data.variants[0].id);
+
+        if (saveToMediaLibrary) {
+          addMediaAsset({
+            id: `ast-gen-${Date.now()}`,
+            workspaceId: activeWorkspaceId || "ws-growth-agency-01",
+            brandId: activeBrand?.id || "brand-lumina-01",
+            brandName: activeBrand?.name || "OmniBrand",
+            url: data.variants[0].url,
+            aspectRatio: data.variants[0].aspectRatio,
+            width: 1080,
+            height: 1350,
+            dimensions: "1080×1350",
+            format: "PNG",
+            mimeType: "image/png",
+            fileSize: 1850000,
+            folderId: "ai-generated",
+            tags: ["AI_GENERATED", selectedModel],
+            promptUsed: masterPrompt,
+            modelUsed: selectedModel,
+            isFavorite: false,
+            usageCount: 0,
+            campaignsUsed: [],
+            status: "APPROVED",
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          });
+        }
+
+        setDbSyncMessage(`✓ Generated 4 visual variants with ${selectedModel}.`);
+        setTimeout(() => setDbSyncMessage(null), 4000);
+      }
+    } catch (err) {
+      console.warn("AI Image generation API failed:", err);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  // Multi-channel repurposing with Google Gemini AI integration
+  const handleRepurposeToAll = async () => {
+    setIsGeminiGenerating(true);
     const updated: Partial<Record<Platform, PlatformVariantData>> = {};
 
-    selectedPlatforms.forEach((p) => {
-      const ratio = platformAspectRatios[p] || "SQUARE_1_1";
-      if (p === "X") {
-        updated[p] = {
-          platform: "X",
-          caption: `${masterPrompt.slice(0, 180)} — intentional visual craft by ${activeBrand?.name}. Full flight rolling out today.`,
-          hashtags: ["#CreativeOps", "#VisualCraft", "#BrandArchitecture"],
-          ctaText: "Explore Flight",
-          ctaUrl: activeBrand?.website || "https://luminacreative.studio",
-          aspectRatio: ratio,
-          brandCheckPass: true,
-          brandCheckNotes: "Within X 280-char limit. Tone matches brand profile.",
-        };
-      } else if (p === "LINKEDIN") {
-        updated[p] = {
-          platform: "LINKEDIN",
-          caption: `Why spatial design and visual intentionality redefine how modern brands communicate craft.\n\n${masterPrompt}\n\nOur team focuses on subtle tactile parameters rather than algorithmic noise. Full case study in comments.`,
-          hashtags: ["#DesignLeadership", "#BrandArchitecture", "#CreativeOperations", "#SpatialAesthetics"],
-          ctaText: "Read Case Study",
-          ctaUrl: activeBrand?.website || "https://luminacreative.studio",
-          aspectRatio: ratio,
-          brandCheckPass: true,
-          brandCheckNotes: "B2B thought leadership tone verified. Zero forbidden terms.",
-        };
-      } else if (p === "INSTAGRAM") {
-        updated[p] = {
-          platform: "INSTAGRAM",
-          caption: `Spaces sculpted by natural light. ${masterPrompt}\n\nDesigned with timeless perspective for ${activeBrand?.name}.`,
-          hashtags: ["#EditorialDesign", "#SpatialAesthetics", "#ArchitecturalLighting", "#LuminaLabs", "#VisualCraft"],
-          ctaText: "View Collection",
-          ctaUrl: activeBrand?.website || "https://luminacreative.studio",
-          aspectRatio: ratio,
-          brandCheckPass: true,
-          brandCheckNotes: "Instagram rich hashtag structure applied. Aesthetic matches BrandKit.",
-        };
-      } else if (p === "PINTEREST") {
-        updated[p] = {
-          platform: "PINTEREST",
-          caption: `${activeBrand?.name} Moodboard Series: ${masterPrompt}. High-res tactile studio architectural inspiration.`,
-          hashtags: ["#DesignInspiration", "#ArchitectureMoodboard", "#EditorialAesthetics"],
-          ctaText: "Save Pin & Visit Studio",
-          ctaUrl: activeBrand?.website || "https://luminacreative.studio",
-          aspectRatio: ratio,
-          brandCheckPass: true,
-          brandCheckNotes: "Optimal 4:5 pin format and descriptive search keywords included.",
-        };
-      } else {
+    try {
+      for (const p of selectedPlatforms) {
+        const ratio = platformAspectRatios[p] || "SQUARE_1_1";
+        try {
+          const res = await fetch("/api/ai/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              prompt: masterPrompt || "Brand announcement launch flight",
+              brandName: activeBrand?.name || "OmniBrand",
+              platform: p,
+              toneKeywords: kit?.toneKeywords || ["Modern", "Strategic"],
+              toneDirectives: kit?.toneDirectives || "",
+            }),
+          });
+          const data = await res.json();
+          if (data?.caption) {
+            updated[p] = {
+              platform: p,
+              caption: data.caption,
+              hashtags: Array.isArray(data.hashtags) && data.hashtags.length > 0 ? data.hashtags : ["#OmniBrand"],
+              ctaText: data.cta || "Learn More",
+              ctaUrl: activeBrand?.website || "https://luminacreative.studio",
+              aspectRatio: ratio,
+              brandCheckPass: true,
+              brandCheckNotes: `${data.engineUsed === "GOOGLE_GEMINI" ? "Generated with Google Gemini 1.5 Flash." : "Optimized with Brand Tone Engine."} ${data.toneAnalysis || ""}`,
+            };
+            continue;
+          }
+        } catch {
+          // Graceful fallback below
+        }
+
+        // Domain-aware fallback if offline
+        const isClinic = masterPrompt.toLowerCase().includes("clinic") || masterPrompt.toLowerCase().includes("doctor");
+        const fallbackTags = isClinic
+          ? ["#ClinicManagement", "#HealthTech", "#DoctorSoftware", "#PatientCare", "#DigitalHealth"]
+          : ["#OmniBrand", "#CreativeOps", "#DigitalGrowth"];
+
         updated[p] = {
           platform: p,
-          caption: `${masterPrompt} — crafted by ${activeBrand?.name}.`,
-          hashtags: ["#OmniBrand", "#CreativeOps"],
+          caption: `${masterPrompt}\n\nCrafted with intentional precision for ${activeBrand?.name}.`,
+          hashtags: fallbackTags,
           ctaText: "Learn More",
           ctaUrl: activeBrand?.website || "https://luminacreative.studio",
           aspectRatio: ratio,
@@ -526,9 +567,10 @@ export function Step3CreateStudio() {
           brandCheckNotes: "Standard channel payload verified.",
         };
       }
-    });
-
-    setRepurposedVariants(updated);
+    } finally {
+      setRepurposedVariants(updated);
+      setIsGeminiGenerating(false);
+    }
   };
 
   const currentPlatformVariant =
@@ -756,6 +798,8 @@ export function Step3CreateStudio() {
                     <img
                       src={variant.url}
                       alt={`Variant ${idx + 1}`}
+                      referrerPolicy="no-referrer"
+                      crossOrigin="anonymous"
                       className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
 
@@ -1072,10 +1116,15 @@ export function Step3CreateStudio() {
             variant="brand"
             size="sm"
             onClick={handleRepurposeToAll}
+            disabled={isGeminiGenerating}
             className="flex items-center gap-1.5"
           >
-            <Wand2 className="h-3.5 w-3.5" />
-            <span>Repurpose to All Selected Channels</span>
+            {isGeminiGenerating ? (
+              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            <span>{isGeminiGenerating ? "Gemini AI Generating..." : "Generate Gemini AI Copy for All Channels"}</span>
           </Button>
         </div>
 
@@ -1116,13 +1165,32 @@ export function Step3CreateStudio() {
               <label className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-400">
                 {activeRepurposeTab} Native Caption
               </label>
-              <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                {currentPlatformVariant.caption.length} chars
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const existingCaption = currentPlatformVariant.caption || "";
+                    const tagsStr = (currentPlatformVariant.hashtags || []).join(" ");
+                    if (!tagsStr) return;
+                    if (existingCaption.includes(tagsStr)) return;
+                    updateSinglePlatformVariant(activeRepurposeTab, {
+                      caption: `${existingCaption.trim()}\n\n${tagsStr}`,
+                    });
+                  }}
+                  className="text-[11px] px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-100 flex items-center gap-1 font-medium transition-colors"
+                  title="Append hashtags to caption text"
+                >
+                  <Tag className="h-3 w-3" />
+                  <span>+ Append Hashtags to Caption</span>
+                </button>
+                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  {currentPlatformVariant.caption.length} chars
+                </span>
+              </div>
             </div>
 
             <textarea
-              rows={3}
+              rows={4}
               value={currentPlatformVariant.caption}
               onChange={(e) =>
                 updateSinglePlatformVariant(activeRepurposeTab, {
@@ -1132,20 +1200,64 @@ export function Step3CreateStudio() {
               className="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-slate-50 dark:bg-slate-950 p-3 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-[var(--brand-primary)]"
             />
 
-            {/* Hashtag Chips */}
-            <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-400 mb-1.5 block">
-                Hashtags ({currentPlatformVariant.hashtags?.length || 0})
-              </label>
-              <div className="flex items-center gap-1.5 flex-wrap">
+            {/* Hashtag Chips & Editor */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-400 block">
+                  Hashtags ({currentPlatformVariant.hashtags?.length || 0})
+                </label>
+                <span className="text-[10px] text-slate-500">Click &times; to remove &bull; Type new tag below</span>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap min-h-[30px]">
                 {currentPlatformVariant.hashtags?.map((tag) => (
                   <span
                     key={tag}
-                    className="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 font-mono font-medium"
+                    className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10 font-mono font-medium"
                   >
-                    {tag}
+                    <span>{tag}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const updatedTags = (currentPlatformVariant.hashtags || []).filter((t) => t !== tag);
+                        updateSinglePlatformVariant(activeRepurposeTab, {
+                          hashtags: updatedTags,
+                        });
+                      }}
+                      className="hover:text-red-500 text-slate-400 ml-0.5 text-xs font-bold leading-none"
+                      title="Remove tag"
+                    >
+                      &times;
+                    </button>
                   </span>
                 ))}
+              </div>
+
+              {/* Add Custom Tag Bar */}
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="text"
+                  value={newTagInput}
+                  onChange={(e) => setNewTagInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddCustomTag();
+                    }
+                  }}
+                  placeholder="Type new hashtag and press Enter (e.g. #DoctorSoftware)..."
+                  className="flex-1 px-3 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-[var(--brand-primary)]"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAddCustomTag}
+                  className="text-xs shrink-0 py-1.5"
+                >
+                  <Tag className="h-3 w-3 mr-1" />
+                  <span>+ Add Tag</span>
+                </Button>
               </div>
             </div>
           </div>

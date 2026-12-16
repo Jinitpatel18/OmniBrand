@@ -1,0 +1,260 @@
+"use client";
+
+/**
+ * Hero 3D scene (v3, upgraded 2026-12-15) — no new dependency
+ * (three.js is not in package.json).
+ *
+ * A glowing brand prism at the centre — outer cube faces read
+ * Publish / Engage / Measure / OmniBrand, with a smaller counter-
+ * rotating core cube inside — orbited by channel chips on tilted
+ * rings over a canvas constellation. Cube catches a moving sheen,
+ * corner nodes glow, and the whole stage bobs gently.
+ *
+ * Motion: mouse move sets a target tilt; a rAF loop lerps toward it
+ * (buttery, not jumpy) and drifts to a slow idle sway when the mouse
+ * leaves. `prefers-reduced-motion` freezes everything.
+ */
+
+import { useEffect, useRef, useState } from "react";
+
+const CHANNELS = [
+  { label: "Instagram", color: "#FB7185" },
+  { label: "Facebook", color: "#60A5FA" },
+  { label: "LinkedIn", color: "#38BDF8" },
+  { label: "WhatsApp", color: "#34D399" },
+  { label: "Email", color: "#FBBF24" },
+  { label: "SMS / RCS", color: "#A78BFA" },
+  { label: "SEO & GEO", color: "#2DD4BF" },
+  { label: "AI Studio", color: "#F472B6" },
+];
+
+export function OrbitScene() {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const targetRef = useRef({ rx: 0, ry: 0 });
+  const currentRef = useRef({ rx: 0, ry: 0 });
+  const [reduced] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+
+  /* Canvas constellation */
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    let raf = 0;
+    let w = 0;
+    let h = 0;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const resize = () => {
+      const r = canvas.getBoundingClientRect();
+      w = r.width;
+      h = r.height;
+      canvas.width = Math.max(1, Math.floor(w * dpr));
+      canvas.height = Math.max(1, Math.floor(h * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    const N = 52;
+    const pts = Array.from({ length: N }, () => ({
+      x: Math.random(), y: Math.random(),
+      vx: (Math.random() - 0.5) * 0.0004, vy: (Math.random() - 0.5) * 0.0004,
+      r: Math.random() * 1.9 + 0.6,
+      tw: Math.random() * Math.PI * 2,
+    }));
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h);
+      for (const p of pts) {
+        if (!reduced) {
+          p.x += p.vx; p.y += p.vy; p.tw += 0.02;
+          if (p.x < 0 || p.x > 1) p.vx *= -1;
+          if (p.y < 0 || p.y > 1) p.vy *= -1;
+        }
+      }
+      for (let i = 0; i < N; i++) {
+        for (let j = i + 1; j < N; j++) {
+          const a = pts[i]; const b = pts[j];
+          const dx = (a.x - b.x) * w; const dy = (a.y - b.y) * h;
+          const d = dx * dx + dy * dy;
+          if (d < 160 * 160) {
+            ctx.strokeStyle = `rgba(96,165,250,${(1 - Math.sqrt(d) / 160) * 0.26})`;
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(a.x * w, a.y * h); ctx.lineTo(b.x * w, b.y * h); ctx.stroke();
+          }
+        }
+      }
+      for (const p of pts) {
+        const tw = reduced ? 0.85 : 0.55 + 0.45 * Math.sin(p.tw);
+        ctx.fillStyle = `rgba(147,197,253,${tw})`;
+        ctx.beginPath(); ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      if (!reduced) raf = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
+  }, [reduced]);
+
+  /* Smooth parallax: lerp toward target each frame + gentle idle sway */
+  useEffect(() => {
+    if (reduced) return;
+    let raf = 0;
+    let t = 0;
+    let hovering = false;
+    const el = wrapRef.current;
+    const onMove = (e: MouseEvent) => {
+      if (!el) return;
+      hovering = true;
+      const r = el.getBoundingClientRect();
+      targetRef.current = {
+        rx: ((e.clientY - r.top) / r.height - 0.5) * -12,
+        ry: ((e.clientX - r.left) / r.width - 0.5) * 14,
+      };
+    };
+    const onLeave = () => { hovering = false; };
+    el?.addEventListener("mousemove", onMove);
+    el?.addEventListener("mouseleave", onLeave);
+    const tick = () => {
+      t += 0.008;
+      const idleRx = Math.sin(t * 0.7) * 4;
+      const idleRy = Math.cos(t * 0.5) * 6;
+      const tx = hovering ? targetRef.current.rx : idleRx;
+      const ty = hovering ? targetRef.current.ry : idleRy;
+      const c = currentRef.current;
+      c.rx += (tx - c.rx) * 0.055;
+      c.ry += (ty - c.ry) * 0.055;
+      if (el) el.style.transform = `perspective(1150px) rotateX(${c.rx.toFixed(2)}deg) rotateY(${c.ry.toFixed(2)}deg)`;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      el?.removeEventListener("mousemove", onMove);
+      el?.removeEventListener("mouseleave", onLeave);
+    };
+  }, [reduced]);
+
+  return (
+    <div className="relative h-[440px] w-full select-none sm:h-[540px]" aria-hidden="true">
+      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
+      <div ref={wrapRef} className="absolute inset-0 will-change-transform" style={{ transformStyle: "preserve-3d" }}>
+        <div className="orbit-ring orbit-ring-a" />
+        <div className="orbit-ring orbit-ring-b" />
+        <div className="orbit-arc" />
+
+        {CHANNELS.map((c, i) => {
+          const outer = i >= 4;
+          const angle = (i / CHANNELS.length) * 360;
+          return (
+            <span
+              key={c.label}
+              className="orbit-chip"
+              style={{ "--angle": `${angle}deg`, "--spin": outer ? "34s" : "24s", "--radius": outer ? "246px" : "192px", color: c.color } as React.CSSProperties}
+            >
+              <span className="orbit-chip-inner">
+                <span className="orbit-dot" style={{ background: c.color }} />
+                {c.label}
+              </span>
+            </span>
+          );
+        })}
+
+        <div className="prism-float">
+          <div className="halo" />
+          <div className={`prism ${reduced ? "prism-static" : ""}`}>
+            <div className="prism-face prism-front"><span>OmniBrand</span></div>
+            <div className="prism-face prism-right"><span>Publish</span></div>
+            <div className="prism-face prism-back"><span>Measure</span></div>
+            <div className="prism-face prism-left"><span>Engage</span></div>
+            <div className="prism-face prism-top"><span className="prism-mark">◆</span></div>
+            <div className="prism-face prism-bottom" />
+            {/* inner core cube, counter-rotating */}
+            <div className="core">
+              <div className="core-face core-front" /><div className="core-face core-right" />
+              <div className="core-face core-back" /><div className="core-face core-left" />
+              <div className="core-face core-top" /><div className="core-face core-bottom" />
+            </div>
+            {/* glowing corner nodes */}
+            {["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"].map((k) => <span key={k} className={`corner ${k}`} />)}
+          </div>
+          <div className="prism-shadow" />
+          <div className="floor-grid" />
+        </div>
+      </div>
+
+      <style jsx>{`
+        .orbit-ring { position: absolute; left: 50%; top: 50%; border-radius: 9999px; border: 1px dashed rgba(147,197,253,.30); transform: translate(-50%,-50%) rotateX(68deg); pointer-events: none; }
+        .orbit-ring-a { width: 384px; height: 384px; }
+        .orbit-ring-b { width: 492px; height: 492px; border-color: rgba(244,114,182,.20); }
+        .orbit-arc { position: absolute; left: 50%; top: 50%; width: 384px; height: 384px; border-radius: 9999px; transform: translate(-50%,-50%) rotateX(68deg); pointer-events: none;
+          background: conic-gradient(from 0deg, rgba(96,165,250,.9) 0deg, transparent 70deg, transparent 360deg);
+          -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+          animation: arc-spin 7s linear infinite; }
+        @keyframes arc-spin { from { transform: translate(-50%,-50%) rotateX(68deg) rotateZ(0deg);} to { transform: translate(-50%,-50%) rotateX(68deg) rotateZ(360deg);} }
+        @media (max-width: 640px) { .orbit-ring-a, .orbit-arc { width: 264px; height: 264px; } .orbit-ring-b { width: 336px; height: 336px; } }
+        .orbit-chip { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; animation: orbit-spin var(--spin) linear infinite; }
+        .orbit-chip-inner { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 9px; border-radius: 9999px;
+          border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+          background: linear-gradient(160deg, rgba(11,16,32,.92), rgba(6,9,19,.78));
+          box-shadow: 0 6px 18px -6px rgba(0,0,0,.65), 0 0 16px -4px currentColor;
+          backdrop-filter: blur(6px); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 11px; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
+          animation: orbit-counter var(--spin) linear infinite; }
+        .orbit-dot { width: 7px; height: 7px; border-radius: 9999px; box-shadow: 0 0 8px currentColor; flex: none; }
+        @keyframes orbit-spin { from { transform: rotateX(68deg) rotateZ(0deg);} to { transform: rotateX(68deg) rotateZ(360deg);} }
+        @keyframes orbit-counter {
+          from { transform: rotateZ(var(--angle)) translateY(calc(var(--radius) * -1)) rotateX(-68deg) rotateZ(calc(var(--angle) * -1)) rotateZ(0deg) translate(-50%,-50%); }
+          to { transform: rotateZ(var(--angle)) translateY(calc(var(--radius) * -1)) rotateX(-68deg) rotateZ(calc(var(--angle) * -1)) rotateZ(-360deg) translate(-50%,-50%); } }
+        .prism-float { position: absolute; left: 50%; top: 50%; width: 168px; height: 168px; translate: -50% -50%; perspective: 950px; animation: bob 5.5s ease-in-out infinite; transform-style: preserve-3d; }
+        @keyframes bob { 0%,100% { margin-top: -8px; } 50% { margin-top: 10px; } }
+        .halo { position: absolute; inset: -34px; border-radius: 9999px; border: 1px solid rgba(147,197,253,.35);
+          background: radial-gradient(circle, transparent 62%, rgba(59,130,246,.10) 78%, transparent 100%);
+          transform: rotateX(74deg); animation: halo-spin 9s linear infinite reverse; pointer-events: none; }
+        @keyframes halo-spin { from { transform: rotateX(74deg) rotateZ(0deg);} to { transform: rotateX(74deg) rotateZ(360deg);} }
+        .prism { position: absolute; inset: 0; transform-style: preserve-3d; animation: prism-spin 16s linear infinite; filter: drop-shadow(0 0 26px rgba(59,130,246,.35)); }
+        .prism-static { animation: none; transform: rotateX(-18deg) rotateY(32deg); }
+        @keyframes prism-spin { from { transform: rotateX(-16deg) rotateY(0deg);} to { transform: rotateX(-16deg) rotateY(360deg);} }
+        .prism-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
+          font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #EFF6FF;
+          border: 1px solid rgba(147,197,253,.75);
+          box-shadow: inset 0 0 34px rgba(96,165,250,.30), inset 0 0 6px rgba(255,255,255,.18);
+          background: linear-gradient(155deg, rgba(59,130,246,.55), rgba(15,23,42,.86) 62%);
+          backface-visibility: visible; }
+        .prism-face::after { content: ""; position: absolute; inset: -60% -20%; background: linear-gradient(115deg, transparent 42%, rgba(255,255,255,.34) 50%, transparent 58%);
+          animation: sheen 4.2s ease-in-out infinite; }
+        @keyframes sheen { 0%,18% { transform: translateX(-58%);} 55%,100% { transform: translateX(58%);} }
+        .prism-face span { position: relative; z-index: 1; text-shadow: 0 2px 10px rgba(0,0,0,.55); }
+        .prism-front { transform: translateZ(84px); }
+        .prism-right { transform: rotateY(90deg) translateZ(84px); background: linear-gradient(155deg, rgba(244,63,94,.52), rgba(15,23,42,.86) 62%); }
+        .prism-back { transform: rotateY(180deg) translateZ(84px); background: linear-gradient(155deg, rgba(139,92,246,.55), rgba(15,23,42,.86) 62%); }
+        .prism-left { transform: rotateY(-90deg) translateZ(84px); background: linear-gradient(155deg, rgba(16,185,129,.48), rgba(15,23,42,.86) 62%); }
+        .prism-top { transform: rotateX(90deg) translateZ(84px); background: linear-gradient(155deg, rgba(245,158,11,.5), rgba(15,23,42,.88) 65%); }
+        .prism-bottom { transform: rotateX(-90deg) translateZ(84px); }
+        .prism-mark { font-size: 26px; color: #FDE68A; text-shadow: 0 0 16px rgba(245,158,11,.9); }
+        .core { position: absolute; inset: 52px; transform-style: preserve-3d; animation: core-spin 7s linear infinite reverse; }
+        @keyframes core-spin { from { transform: rotateX(-24deg) rotateY(0deg);} to { transform: rotateX(-24deg) rotateY(360deg);} }
+        .core-face { position: absolute; inset: 0; border: 1px solid rgba(253,230,138,.85); background: rgba(245,158,11,.22); box-shadow: inset 0 0 18px rgba(245,158,11,.45); }
+        .core-front { transform: translateZ(32px); } .core-right { transform: rotateY(90deg) translateZ(32px); }
+        .core-back { transform: rotateY(180deg) translateZ(32px); } .core-left { transform: rotateY(-90deg) translateZ(32px); }
+        .core-top { transform: rotateX(90deg) translateZ(32px); } .core-bottom { transform: rotateX(-90deg) translateZ(32px); }
+        .corner { position: absolute; width: 11px; height: 11px; border-radius: 9999px; background: #BFDBFE; box-shadow: 0 0 12px 3px rgba(96,165,250,.95); }
+        .c1 { transform: translate3d(-6px,-6px,-84px); } .c2 { transform: translate3d(163px,-6px,-84px); }
+        .c3 { transform: translate3d(163px,-6px,84px); } .c4 { transform: translate3d(-6px,-6px,84px); }
+        .c5 { transform: translate3d(-6px,163px,-84px); } .c6 { transform: translate3d(163px,163px,-84px); }
+        .c7 { transform: translate3d(163px,163px,84px); } .c8 { transform: translate3d(-6px,163px,84px); }
+        .prism-shadow { position: absolute; left: 50%; bottom: -78px; width: 198px; height: 40px; translate: -50% 0; border-radius: 9999px;
+          background: radial-gradient(ellipse at center, rgba(59,130,246,.5), rgba(244,63,94,.16) 55%, transparent 72%); filter: blur(5px); animation: shadow-pulse 5.5s ease-in-out infinite; }
+        @keyframes shadow-pulse { 0%,100% { transform: scaleX(1); opacity: .9;} 50% { transform: scaleX(.82); opacity: .6;} }
+        .floor-grid { position: absolute; left: 50%; bottom: -118px; width: 340px; height: 120px; translate: -50% 0; border-radius: 9999px; pointer-events: none;
+          background: repeating-radial-gradient(ellipse at center, rgba(96,165,250,.16) 0 1px, transparent 1px 26px);
+          transform: rotateX(72deg); }
+        @media (prefers-reduced-motion: reduce) {
+          .orbit-chip, .orbit-chip-inner, .prism, .core, .halo, .orbit-arc, .prism-float, .prism-shadow { animation: none; }
+          .orbit-chip-inner { transform: rotateZ(var(--angle)) translateY(calc(var(--radius) * -1)) rotateX(-68deg) rotateZ(calc(var(--angle) * -1)) translate(-50%,-50%); }
+          .prism-face::after { display: none; }
+        }
+      `}</style>
+    </div>
+  );
+}

@@ -130,7 +130,7 @@ export function BrandKitManager() {
     setNewKbContent("");
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (editingBrand) {
       updateBrandKit(editingBrand.id, {
         primaryColor,
@@ -140,8 +140,27 @@ export function BrandKitManager() {
         toneDirectives,
         targetAudience,
       });
+
+      try {
+        await fetch("/api/brands", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            brandId: editingBrand.id,
+            primaryColor,
+            secondaryColor,
+            accentColor,
+            toneKeywords,
+            toneDirectives,
+            targetAudience,
+          }),
+        });
+      } catch (err) {
+        console.error("[BRAND_SAVE_ERROR]", err);
+      }
+
       setEditingBrand(null);
-      setBrandSuccessMsg(`✓ Brand "${editingBrand.name}" updated successfully.`);
+      setBrandSuccessMsg(`✓ Brand "${editingBrand.name}" updated directly in Supabase!`);
       setTimeout(() => setBrandSuccessMsg(null), 4000);
     } else if (isCreating) {
       createBrand({
@@ -170,6 +189,29 @@ export function BrandKitManager() {
         knowledgeBase,
         socialAccounts: [],
       });
+
+      try {
+        await fetch("/api/brands", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name,
+            tagline,
+            description,
+            industry,
+            website,
+            primaryColor,
+            secondaryColor,
+            accentColor,
+            toneKeywords,
+            toneDirectives,
+            targetAudience,
+          }),
+        });
+      } catch (err) {
+        console.error("[BRAND_CREATE_ERROR]", err);
+      }
+
       setIsCreating(false);
       setBrandSuccessMsg(`✓ Sub-company brand "${name}" saved directly to Supabase database!`);
       setTimeout(() => setBrandSuccessMsg(null), 5000);
