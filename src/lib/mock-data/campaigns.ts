@@ -6,6 +6,18 @@ import {
   CampaignObjective,
 } from "@/types";
 
+export interface SocialMetrics {
+  views: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  clicks?: number;
+  engagementRate: number; // percentage e.g. 8.4
+  postUrl?: string;
+  reach?: number;
+  savedCount?: number;
+}
+
 export interface PublishJobItem {
   id: string;
   workspaceId: string;
@@ -22,6 +34,7 @@ export interface PublishJobItem {
   retryCount: number;
   mediaUrl: string;
   caption: string;
+  metrics?: SocialMetrics;
 }
 
 export interface ChannelBudgetInfo {
@@ -140,6 +153,17 @@ export const MOCK_CAMPAIGNS: CampaignItem[] = [
         retryCount: 0,
         mediaUrl: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1080&auto=format&fit=crop&q=80",
         caption: "Light as structure. Exploring tactile brutalist spaces sculpted by intentional golden hour reflections.",
+        metrics: {
+          views: 18450,
+          likes: 1420,
+          comments: 186,
+          shares: 94,
+          clicks: 342,
+          engagementRate: 9.2,
+          reach: 22100,
+          savedCount: 310,
+          postUrl: "https://instagram.com/p/mock_lookbook_ig",
+        },
       },
       {
         id: "job-001-b",
@@ -156,6 +180,98 @@ export const MOCK_CAMPAIGNS: CampaignItem[] = [
         retryCount: 0,
         mediaUrl: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1080&auto=format&fit=crop&q=80",
         caption: "Aesthetic mastery in spatial storytelling. Why architectural framing redefines how high-growth brands communicate craft.",
+        metrics: {
+          views: 9280,
+          likes: 642,
+          comments: 89,
+          shares: 51,
+          clicks: 215,
+          engagementRate: 8.4,
+          reach: 12400,
+          savedCount: 95,
+          postUrl: "https://linkedin.com/feed/update/urn:li:activity:mock_lookbook_li",
+        },
+      },
+      {
+        id: "job-001-c",
+        workspaceId: "ws-growth-lab",
+        campaignId: "cmp-001",
+        campaignName: "Architectural Radiance Lookbook",
+        brandName: "Lumina Creative Labs",
+        brandColor: "#E8B04B",
+        platform: "X",
+        idempotencyKey: "idemp_lum_x_001",
+        status: "PUBLISHED",
+        scheduledAt: "2026-11-10T14:00:00Z",
+        publishedAt: "2026-11-10T14:00:22Z",
+        retryCount: 0,
+        mediaUrl: "https://images.unsplash.com/photo-1507679799987-c73779587ccf?w=1080&auto=format&fit=crop&q=80",
+        caption: "Exploring tactile brutalist interiors sculpted by intentional golden hour reflections. Full flight rolling out globally.",
+        metrics: {
+          views: 5400,
+          likes: 480,
+          comments: 42,
+          shares: 68,
+          clicks: 140,
+          engagementRate: 11.2,
+          reach: 7100,
+          savedCount: 45,
+          postUrl: "https://x.com/luminacreative/status/mock_lookbook_x",
+        },
+      },
+      {
+        id: "job-001-d",
+        workspaceId: "ws-growth-lab",
+        campaignId: "cmp-001",
+        campaignName: "Architectural Radiance Lookbook",
+        brandName: "Lumina Creative Labs",
+        brandColor: "#E8B04B",
+        platform: "YOUTUBE",
+        idempotencyKey: "idemp_lum_yt_001",
+        status: "PUBLISHED",
+        scheduledAt: "2026-11-10T14:00:00Z",
+        publishedAt: "2026-11-10T14:00:30Z",
+        retryCount: 0,
+        mediaUrl: "https://images.unsplash.com/photo-1485846234645-a62644f84728?w=1080&auto=format&fit=crop&q=80",
+        caption: "Tactile Brutalist Studio Tour [Shorts] | Behind the scenes lighting and set direction with Lumina Creative Labs.",
+        metrics: {
+          views: 12400,
+          likes: 890,
+          comments: 112,
+          shares: 35,
+          clicks: 290,
+          engagementRate: 8.9,
+          reach: 15200,
+          savedCount: 88,
+          postUrl: "https://youtube.com/shorts/mock_lookbook_yt",
+        },
+      },
+      {
+        id: "job-001-e",
+        workspaceId: "ws-growth-lab",
+        campaignId: "cmp-001",
+        campaignName: "Architectural Radiance Lookbook",
+        brandName: "Lumina Creative Labs",
+        brandColor: "#E8B04B",
+        platform: "TIKTOK",
+        idempotencyKey: "idemp_lum_tt_001",
+        status: "PUBLISHED",
+        scheduledAt: "2026-11-10T14:00:00Z",
+        publishedAt: "2026-11-10T14:00:35Z",
+        retryCount: 0,
+        mediaUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=1080&auto=format&fit=crop&q=80",
+        caption: "How we sculpt natural light in commercial architecture reels. Watch till the end for the texture reveal! ✨",
+        metrics: {
+          views: 24500,
+          likes: 1850,
+          comments: 240,
+          shares: 190,
+          clicks: 410,
+          engagementRate: 9.3,
+          reach: 31000,
+          savedCount: 420,
+          postUrl: "https://tiktok.com/@luminacreative/video/mock_lookbook_tt",
+        },
       },
     ],
   },

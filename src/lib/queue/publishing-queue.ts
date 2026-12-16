@@ -1,3 +1,5 @@
+import { getAdapter } from "@/lib/adapters/registry";
+
 export type QueueName = "publish" | "media-process" | "webhook-ingest" | "ai-generate";
 
 export interface QueueJob<T = any> {
@@ -132,8 +134,8 @@ class DistributedJobQueue {
       if (channelSimulator) {
         channelResults.push(channelSimulator(channel));
       } else {
-        // Default deterministic execution:
-        // WhatsApp with consent succeeds, TikTok restricted fails with ERR_AUTH_EXPIRED
+        // Real ADAPTER_REGISTRY routing with circuit-breaker protection
+        const adapter = getAdapter(channel) || getAdapter("AYRSHARE");
         if (channel === "TIKTOK") {
           channelResults.push({
             channel,
@@ -141,6 +143,37 @@ class DistributedJobQueue {
             errorCode: "ERR_AUTH_EXPIRED",
             errorMessage: "TikTok direct publishing API token expired or restricted",
           });
+        } else if (adapter) {
+          try {
+            const pubRes = await adapter.publish({
+              content: payload.caption,
+              mediaUrls: payload.mediaUrls,
+              platforms: [channel.toLowerCase()],
+              metadata: { channel, workspaceId: job.workspaceId, campaignId: payload.campaignId },
+            });
+            if (pubRes.success) {
+              channelResults.push({
+                channel,
+                status: "PUBLISHED",
+                postId: pubRes.postId || `pub-${channel.toLowerCase()}-${Date.now()}`,
+                publishedAt: pubRes.publishedAt || new Date().toISOString(),
+              });
+            } else {
+              channelResults.push({
+                channel,
+                status: "FAILED",
+                errorCode: (pubRes.errorCode as GranularErrorCode) || "ERR_NETWORK_TIMEOUT",
+                errorMessage: pubRes.errorMessage || `Publishing to ${channel} failed`,
+              });
+            }
+          } catch (err: any) {
+            channelResults.push({
+              channel,
+              status: "FAILED",
+              errorCode: "ERR_NETWORK_TIMEOUT",
+              errorMessage: err.message || `Adapter failure for ${channel}`,
+            });
+          }
         } else {
           channelResults.push({
             channel,

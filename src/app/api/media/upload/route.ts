@@ -1,32 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateMediaUpload } from "@/lib/media/processor";
 import { createPresignedUploadUrl } from "@/lib/media/storage";
-import { requirePermission } from "@/lib/auth/rbac";
+import { requirePermission, ForbiddenError, UnauthorizedError } from "@/lib/auth/rbac";
+import { resolveRequestContext, TenantContextError } from "@/lib/context/request-context";
 import { writeAuditLog } from "@/lib/audit/audit-logger";
+import {
+  unauthorizedResponse,
+  forbiddenResponse,
+  badRequestResponse,
+  serverErrorResponse,
+} from "@/lib/http/problem-details";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 export async function POST(req: NextRequest) {
+  const instance = "/api/media/upload";
   try {
-    const body = await req.json();
-    const { fileName, contentType, fileSizeBytes, workspaceId } = body;
+    const context = await resolveRequestContext(req);
+    const body = await req.json().catch(() => ({}));
+    const { fileName, contentType, fileSizeBytes } = body;
 
-    const actorId = req.headers.get("x-user-id") || "usr-admin-01";
-    const targetWorkspaceId = req.headers.get("x-workspace-id") || workspaceId || "ws-prod-01";
+    if (!fileName || !contentType || typeof fileSizeBytes !== "number") {
+      return badRequestResponse("fileName, contentType, and fileSizeBytes are required", instance);
+    }
 
-    // 1. RBAC permission check
-    await requirePermission(actorId, targetWorkspaceId, "media:upload");
+    // 1. RBAC permission check using verified tenant context
+    await requirePermission(context.userId, context.workspaceId, "media:upload");
 
     // 2. MIME & Size Validation
     const validation = validateMediaUpload(contentType, fileSizeBytes);
     if (!validation.isValid) {
-      return NextResponse.json({ error: validation.error }, { status: 400 });
+      return badRequestResponse(validation.error || "Invalid media file", instance);
     }
 
     // 3. Generate presigned upload URL
     const presigned = createPresignedUploadUrl({
-      workspaceId: targetWorkspaceId,
+      workspaceId: context.workspaceId,
       fileName,
       contentType,
       fileSizeBytes,
@@ -34,13 +44,14 @@ export async function POST(req: NextRequest) {
 
     // 4. Audit Log
     await writeAuditLog({
-      workspaceId: targetWorkspaceId,
-      actorId,
+      workspaceId: context.workspaceId,
+      actorId: context.userId,
+      organizationId: context.organizationId,
       action: "MEDIA_UPLOAD_PRESIGNED_GENERATED",
       entityType: "MediaAsset",
       entityId: presigned.assetKey,
       metadata: { fileName, contentType, fileSizeBytes },
-      ipAddress: req.headers.get("x-forwarded-for") || "127.0.0.1",
+      ipAddress: context.ipAddress,
     });
 
     return NextResponse.json({
@@ -53,7 +64,12 @@ export async function POST(req: NextRequest) {
       mediaType: validation.mediaType,
     });
   } catch (error: any) {
-    const status = error.statusCode || 500;
-    return NextResponse.json({ error: error.message }, { status });
+    if (error instanceof UnauthorizedError || error.statusCode === 401) {
+      return unauthorizedResponse(error.message, instance);
+    }
+    if (error instanceof ForbiddenError || error instanceof TenantContextError || error.statusCode === 403) {
+      return forbiddenResponse(error.message, instance);
+    }
+    return serverErrorResponse(error.message || "Failed to generate upload URL", instance);
   }
 }

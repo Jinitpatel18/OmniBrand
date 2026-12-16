@@ -1,12 +1,7 @@
 import { IntegrationAdapter } from "./base-adapter";
 import { ayrshareAdapter } from "./ayrshare";
-import {
-  instagramAdapter,
-  linkedinAdapter,
-  xAdapter,
-  facebookAdapter,
-  pinterestAdapter,
-} from "./direct-social";
+import { linkedinAdapter, xAdapter, pinterestAdapter } from "./direct-social";
+import { metaInstagramAdapter, metaFacebookAdapter } from "./meta";
 import { smsCloudHubAdapter } from "./smscloud-hub";
 import { emailAdapter } from "./email";
 import { gscAdapter, ga4Adapter, gbpAdapter } from "./google-search-console";
@@ -15,12 +10,16 @@ import { aiGatewayAdapter } from "./ai-gateway";
 
 export const ADAPTER_REGISTRY: Record<string, IntegrationAdapter> = {
   AYRSHARE: ayrshareAdapter,
-  INSTAGRAM: instagramAdapter,
+  INSTAGRAM: metaInstagramAdapter,
   LINKEDIN: linkedinAdapter,
   X: xAdapter,
-  FACEBOOK: facebookAdapter,
+  FACEBOOK: metaFacebookAdapter,
   PINTEREST: pinterestAdapter,
+  TIKTOK: ayrshareAdapter,
   SMSCLOUD_HUB: smsCloudHubAdapter,
+  WHATSAPP: smsCloudHubAdapter,
+  SMS: smsCloudHubAdapter,
+  RCS: smsCloudHubAdapter,
   EMAIL: emailAdapter,
   GOOGLE_SEARCH_CONSOLE: gscAdapter,
   GA4: ga4Adapter,

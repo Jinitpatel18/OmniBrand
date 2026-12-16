@@ -2,7 +2,7 @@ export interface IdempotencyRecord {
   idempotencyKey: string;
   workspaceId: string;
   jobId: string;
-  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | "DLQ";
+  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" | "DLQ" | "SCHEDULED";
   resultPayload?: any;
   createdAt: number;
   lastAttemptAt: number;
@@ -81,6 +81,14 @@ export function updateIdempotencyRecord(
 
 export function getIdempotencyRecord(idempotencyKey: string, workspaceId: string) {
   return IDEMPOTENCY_STORE.get(`${workspaceId}:${idempotencyKey}`);
+}
+
+/**
+ * Releases an idempotency key when a request is rejected pre-dispatch (e.g. 422 policy gate),
+ * allowing the caller to fix the payload and safely retry with the same key.
+ */
+export function releaseIdempotencyKey(idempotencyKey: string, workspaceId: string) {
+  IDEMPOTENCY_STORE.delete(`${workspaceId}:${idempotencyKey}`);
 }
 
 export function clearIdempotencyStore() {

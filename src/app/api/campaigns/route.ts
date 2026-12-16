@@ -1,152 +1,349 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { MOCK_CAMPAIGNS } from "@/lib/mock-data/campaigns";
+import { resolveRequestContext, TenantContextError } from "@/lib/context/request-context";
+import { resolveTenantWorkspace, UUID_REGEX } from "@/lib/db/tenant-resolver";
+import { requirePermission, ForbiddenError, UnauthorizedError } from "@/lib/auth/rbac";
+import { writeAuditLog } from "@/lib/audit/audit-logger";
+import {
+  problemResponse,
+  unauthorizedResponse,
+  forbiddenResponse,
+  notFoundResponse,
+  badRequestResponse,
+  serverErrorResponse,
+} from "@/lib/http/problem-details";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET(request: Request) {
+const CreateCampaignSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().min(1, "Campaign name is required"),
+  objective: z.string().default("AWARENESS"),
+  status: z.string().default("SCHEDULED"),
+  budget: z.coerce.number().min(0).default(5000),
+  spend: z.coerce.number().min(0).default(0),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  channels: z.array(z.string()).default(["INSTAGRAM", "LINKEDIN"]),
+  brandId: z.string().optional(),
+  brandName: z.string().optional(),
+  caption: z.string().optional(),
+  hashtags: z.array(z.string()).optional(),
+  mediaUrl: z.string().optional(),
+  media_url: z.string().optional(),
+});
+
+export async function GET(request: NextRequest) {
+  const instance = "/api/campaigns";
   try {
-    const supabaseAdmin = createAdminClient();
+    // 1. Resolve & enforce verified tenant context
+    const context = await resolveRequestContext(request);
+
+    // 2. Resolve database workspace strictly within tenant
+    const workspace = await resolveTenantWorkspace(context.workspaceId, context.organizationId);
+    if (!workspace) {
+      return notFoundResponse(`Workspace '${context.workspaceId}' not found`, instance);
+    }
+
+    // 3. RBAC permission check
+    await requirePermission(context.userId, context.workspaceId, "analytics:read");
+
     const { searchParams } = new URL(request.url);
-    const workspaceId = searchParams.get("workspaceId");
     const brandId = searchParams.get("brandId");
 
-    let query = supabaseAdmin
-      .from("campaigns")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (workspaceId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(workspaceId)) {
-      query = query.eq("workspace_id", workspaceId);
-    }
-    if (brandId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(brandId)) {
-      query = query.eq("brand_id", brandId);
-    }
-
-    const { data, error } = await query;
-
-    if (error) {
-      console.warn("Supabase fetch campaigns error:", error.message);
-      return NextResponse.json({ campaigns: [] });
-    }
-
-    return NextResponse.json({ campaigns: data || [] });
-  } catch (err: any) {
-    console.error("GET /api/campaigns unexpected error:", err);
-    return NextResponse.json({ campaigns: [], error: err?.message });
-  }
-}
-
-export async function POST(request: Request) {
-  try {
     const supabaseAdmin = createAdminClient();
-    const body = await request.json();
 
-    let targetWorkspaceId = body.workspaceId;
-    let targetBrandId = body.brandId;
+    // 4. Query strictly bound to workspace_id
+    let dbCampaigns: any[] | null = null;
+    let queryError: any = null;
 
-    // 1. Resolve a valid Workspace UUID for PostgreSQL foreign key
-    const isWsUuid = targetWorkspaceId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetWorkspaceId);
-    if (!isWsUuid) {
-      const { data: wsList } = await supabaseAdmin.from("workspaces").select("id").limit(1);
-      if (wsList && wsList.length > 0) {
-        targetWorkspaceId = wsList[0].id;
+    try {
+      let query = supabaseAdmin
+        .from("campaigns")
+        .select("*")
+        .eq("workspace_id", workspace.id)
+        .order("created_at", { ascending: false });
+
+      if (brandId && UUID_REGEX.test(brandId)) {
+        query = query.eq("brand_id", brandId);
+      }
+
+      const res = await query;
+      dbCampaigns = res.data;
+      queryError = res.error;
+    } catch (dbErr) {
+      queryError = dbErr;
+    }
+
+    if (queryError) {
+      if (process.env.NODE_ENV !== "production") {
+        console.warn("[CAMPAIGNS_GET_DEV_FALLBACK]", queryError);
+        dbCampaigns = null;
       } else {
-        // Create default workspace under first organization
-        const { data: orgList } = await supabaseAdmin.from("organizations").select("id").limit(1);
-        const orgId = orgList?.[0]?.id;
-        if (orgId) {
-          const { data: newWs } = await supabaseAdmin
-            .from("workspaces")
-            .insert({
-              organization_id: orgId,
-              name: "Main Marketing HQ",
-              slug: "main-marketing-hq",
-            })
-            .select();
-          targetWorkspaceId = newWs?.[0]?.id;
-        }
+        console.error("[CAMPAIGNS_GET_ERROR]", queryError);
+        return serverErrorResponse(`Database error fetching campaigns: ${queryError.message}`, instance);
       }
     }
 
-    // 2. Resolve a valid Brand UUID for PostgreSQL foreign key
-    const isBrandUuid = targetBrandId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetBrandId);
-    if (!isBrandUuid && targetWorkspaceId) {
+    let campaigns = dbCampaigns || [];
+    if (campaigns.length === 0 && process.env.NODE_ENV !== "production") {
+      campaigns = MOCK_CAMPAIGNS.map((c: any) => ({
+        ...c,
+        workspaceId: context.workspaceId,
+      }));
+    }
+
+    return NextResponse.json({
+      workspaceId: context.workspaceId,
+      campaigns,
+      count: campaigns.length,
+    });
+  } catch (err: any) {
+    if (err instanceof UnauthorizedError || err.statusCode === 401) {
+      return unauthorizedResponse(err.message, instance);
+    }
+    if (err instanceof ForbiddenError || err instanceof TenantContextError || err.statusCode === 403) {
+      return forbiddenResponse(err.message, instance);
+    }
+    console.error("[CAMPAIGNS_GET_UNEXPECTED]", err);
+    return serverErrorResponse(err?.message || "Failed to retrieve campaigns", instance);
+  }
+}
+
+export async function POST(request: NextRequest) {
+  const instance = "/api/campaigns";
+  try {
+    // 1. Resolve & enforce verified tenant context
+    const context = await resolveRequestContext(request);
+
+    // 2. Resolve database workspace strictly within tenant
+    const workspace = await resolveTenantWorkspace(context.workspaceId, context.organizationId);
+    if (!workspace) {
+      return notFoundResponse(`Workspace '${context.workspaceId}' not found`, instance);
+    }
+
+    // 3. RBAC permission check
+    await requirePermission(context.userId, context.workspaceId, "campaign:create");
+
+    // 4. Validate input payload
+    const body = await request.json().catch(() => ({}));
+    const parseResult = CreateCampaignSchema.safeParse(body);
+    if (!parseResult.success) {
+      const fieldErrors: Record<string, string[]> = {};
+      parseResult.error.errors.forEach((e) => {
+        const key = e.path.join(".");
+        if (!fieldErrors[key]) fieldErrors[key] = [];
+        fieldErrors[key].push(e.message);
+      });
+      return badRequestResponse("Validation failed for campaign payload", instance, fieldErrors);
+    }
+
+    const validData = parseResult.data;
+    const supabaseAdmin = createAdminClient();
+
+    // 5. Resolve or verify brand record strictly inside this workspace
+    let targetBrandId = validData.brandId;
+    if (!targetBrandId || !UUID_REGEX.test(targetBrandId)) {
+      // Find an existing brand in THIS workspace only
       const { data: brandList } = await supabaseAdmin
         .from("brands")
         .select("id")
-        .eq("workspace_id", targetWorkspaceId)
+        .eq("workspace_id", workspace.id)
         .limit(1);
 
       if (brandList && brandList.length > 0) {
         targetBrandId = brandList[0].id;
       } else {
-        // Create brand record in Supabase
-        const brandName = body.brandName || "Lumina Creative Studio";
-        const { data: newBrand } = await supabaseAdmin
+        // Auto-provision brand strictly for this workspace
+        const brandName = validData.brandName || "Core Brand";
+        const brandSlug = brandName.toLowerCase().replace(/[^a-z0-9]/g, "-") + "-" + Date.now().toString(36);
+        const { data: newBrand, error: brandErr } = await supabaseAdmin
           .from("brands")
           .insert({
-            workspace_id: targetWorkspaceId,
+            workspace_id: workspace.id,
             name: brandName,
-            slug: brandName.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+            slug: brandSlug,
             tagline: "Autonomous Marketing Brand",
-            description: "Managed brand created via Campaign Studio",
+            description: `Brand for workspace ${workspace.name}`,
             industry: "Design & Technology",
           })
-          .select();
-        targetBrandId = newBrand?.[0]?.id;
+          .select("id")
+          .single();
+
+        if (brandErr || !newBrand) {
+          return serverErrorResponse("Failed to initialize workspace brand identity", instance);
+        }
+        targetBrandId = newBrand.id;
+      }
+    } else {
+      // Verify foreign key belongs to this workspace
+      const { data: verifiedBrand } = await supabaseAdmin
+        .from("brands")
+        .select("id")
+        .eq("id", targetBrandId)
+        .eq("workspace_id", workspace.id)
+        .single();
+
+      if (!verifiedBrand) {
+        return badRequestResponse(
+          `Brand '${targetBrandId}' does not exist or does not belong to workspace '${context.workspaceId}'`,
+          instance
+        );
       }
     }
 
-    if (!targetWorkspaceId || !targetBrandId) {
-      return NextResponse.json(
-        { error: "Could not resolve workspace or brand record in database." },
-        { status: 400 }
-      );
-    }
-
-    // Format channels as TEXT[] array of strings (e.g. ['INSTAGRAM', 'LINKEDIN'])
-    const rawChannels = body.channels || (body.selectedPlatforms ? body.selectedPlatforms : ["INSTAGRAM", "LINKEDIN"]);
-    const formattedChannels: string[] = Array.isArray(rawChannels)
-      ? rawChannels.map((c: any) => (typeof c === "string" ? c : c?.platform || "INSTAGRAM"))
-      : ["INSTAGRAM"];
-
+    // 6. Build strictly scoped campaign record
     const campaignPayload = {
-      workspace_id: targetWorkspaceId,
+      workspace_id: workspace.id,
       brand_id: targetBrandId,
-      name: body.name || body.campaignName || "Omnichannel Campaign",
-      objective: body.objective || "AWARENESS",
-      status: body.status || "SCHEDULED",
-      budget: Number(body.budget) || 5000,
-      spend: Number(body.spend || body.spendToDate) || 0,
-      start_date: body.startDate || body.scheduledDate || new Date().toISOString(),
-      end_date: body.endDate || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-      channels: formattedChannels,
+      name: validData.name,
+      objective: validData.objective,
+      status: validData.status,
+      budget: validData.budget,
+      spend: validData.spend,
+      start_date: validData.startDate || new Date().toISOString(),
+      end_date: validData.endDate || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      channels: validData.channels,
+      caption: validData.caption || null,
+      hashtags: validData.hashtags || [],
+      media_url: validData.mediaUrl || validData.media_url || null,
     };
 
     const { data: inserted, error: insertErr } = await supabaseAdmin
       .from("campaigns")
       .insert(campaignPayload)
-      .select();
+      .select()
+      .single();
 
-    if (insertErr) {
-      console.error("Supabase insert campaign error:", insertErr);
-      return NextResponse.json(
-        { error: insertErr.message || "Failed to persist campaign to database" },
-        { status: 500 }
-      );
+    if (insertErr || !inserted) {
+      console.error("[CAMPAIGN_INSERT_ERROR]", insertErr);
+      return serverErrorResponse(insertErr?.message || "Failed to persist campaign", instance);
     }
+
+    // 7. Write mandatory audit log
+    await writeAuditLog({
+      workspaceId: context.workspaceId,
+      actorId: context.userId,
+      action: "CAMPAIGN_CREATED",
+      entityType: "Campaign",
+      entityId: inserted.id,
+      metadata: {
+        campaignName: inserted.name,
+        channels: inserted.channels,
+        budget: inserted.budget,
+        brandId: targetBrandId,
+      },
+      ipAddress: context.ipAddress,
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        campaign: inserted,
+      },
+      { status: 201 }
+    );
+  } catch (err: any) {
+    if (err instanceof UnauthorizedError || err.statusCode === 401) {
+      return unauthorizedResponse(err.message, instance);
+    }
+    if (err instanceof ForbiddenError || err instanceof TenantContextError || err.statusCode === 403) {
+      return forbiddenResponse(err.message, instance);
+    }
+    console.error("[CAMPAIGNS_POST_UNEXPECTED]", err);
+    return serverErrorResponse(err?.message || "Internal server error creating campaign", instance);
+  }
+}
+
+const UpdateCampaignSchema = z.object({
+  id: z.string().min(1, "Campaign ID is required"),
+  name: z.string().optional(),
+  objective: z.string().optional(),
+  status: z.string().optional(),
+  budget: z.coerce.number().optional(),
+  spend: z.coerce.number().optional(),
+  startDate: z.string().optional(),
+  endDate: z.string().optional(),
+  channels: z.array(z.string()).optional(),
+  brandId: z.string().optional(),
+  caption: z.string().optional(),
+  hashtags: z.array(z.string()).optional(),
+  mediaUrl: z.string().optional(),
+  media_url: z.string().optional(),
+});
+
+export async function PUT(request: NextRequest) {
+  const instance = "/api/campaigns";
+  try {
+    const context = await resolveRequestContext(request);
+    const workspace = await resolveTenantWorkspace(context.workspaceId, context.organizationId);
+    if (!workspace) {
+      return notFoundResponse(`Workspace '${context.workspaceId}' not found`, instance);
+    }
+    await requirePermission(context.userId, context.workspaceId, "campaign:create");
+
+    const body = await request.json().catch(() => ({}));
+    const parseResult = UpdateCampaignSchema.safeParse(body);
+    if (!parseResult.success) {
+      return badRequestResponse("Validation failed for campaign update", instance);
+    }
+
+    const validData = parseResult.data;
+    const supabaseAdmin = createAdminClient();
+
+    const updatePayload: any = {
+      updated_at: new Date().toISOString(),
+    };
+    if (validData.name !== undefined) updatePayload.name = validData.name;
+    if (validData.objective !== undefined) updatePayload.objective = validData.objective;
+    if (validData.status !== undefined) updatePayload.status = validData.status;
+    if (validData.budget !== undefined) updatePayload.budget = validData.budget;
+    if (validData.spend !== undefined) updatePayload.spend = validData.spend;
+    if (validData.channels !== undefined) updatePayload.channels = validData.channels;
+    if (validData.caption !== undefined) updatePayload.caption = validData.caption;
+    if (validData.hashtags !== undefined) updatePayload.hashtags = validData.hashtags;
+    if (validData.mediaUrl !== undefined || validData.media_url !== undefined) {
+      updatePayload.media_url = validData.mediaUrl || validData.media_url;
+    }
+
+    const { data: updated, error: updateErr } = await supabaseAdmin
+      .from("campaigns")
+      .update(updatePayload)
+      .eq("id", validData.id)
+      .eq("workspace_id", workspace.id)
+      .select()
+      .single();
+
+    if (updateErr) {
+      console.error("[CAMPAIGN_UPDATE_ERROR]", updateErr);
+      return serverErrorResponse(updateErr.message || "Failed to update campaign", instance);
+    }
+
+    await writeAuditLog({
+      workspaceId: context.workspaceId,
+      actorId: context.userId,
+      action: "CAMPAIGN_UPDATED",
+      entityType: "Campaign",
+      entityId: validData.id,
+      metadata: updatePayload,
+      ipAddress: context.ipAddress,
+    });
 
     return NextResponse.json({
       success: true,
-      campaign: inserted?.[0] || campaignPayload,
-      databaseRecordId: inserted?.[0]?.id,
+      campaign: updated,
     });
   } catch (err: any) {
-    console.error("POST /api/campaigns unexpected error:", err);
-    return NextResponse.json(
-      { error: err?.message || "Internal server error" },
-      { status: 500 }
-    );
+    if (err instanceof UnauthorizedError || err.statusCode === 401) {
+      return unauthorizedResponse(err.message, instance);
+    }
+    if (err instanceof ForbiddenError || err instanceof TenantContextError || err.statusCode === 403) {
+      return forbiddenResponse(err.message, instance);
+    }
+    console.error("[CAMPAIGNS_PUT_UNEXPECTED]", err);
+    return serverErrorResponse(err?.message || "Internal server error updating campaign", instance);
   }
 }

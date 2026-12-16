@@ -7,6 +7,7 @@ import {
   AnalyticsResult,
   WebhookResult,
 } from "./base-adapter";
+import { metaFacebookAdapter, metaInstagramAdapter } from "./meta";
 
 export type SocialPlatformType = "INSTAGRAM" | "LINKEDIN" | "X" | "FACEBOOK" | "PINTEREST";
 
@@ -36,23 +37,20 @@ export class DirectSocialAdapter implements IntegrationAdapter {
     return true;
   }
 
-  async publish(payload: PublishPayload): Promise<PublishResult> {
+  async publish(_payload: PublishPayload): Promise<PublishResult> {
+    // F-09: never fabricate a published post. Direct LinkedIn/X/Pinterest
+    // APIs are not implemented yet — fail with a clear, actionable error.
+    // (Facebook/Instagram use the real MetaAdapter in ./meta.ts instead.)
     return {
-      success: true,
-      postId: `${this.platform.toLowerCase()}_pub_${Date.now()}`,
-      externalUrl: `https://${this.platform.toLowerCase()}.com/post/ref_${Date.now()}`,
-      publishedAt: new Date().toISOString(),
+      success: false,
+      errorCode: "ERR_AUTH_EXPIRED",
+      errorMessage: `Direct ${this.platform} publishing is not implemented yet. Use Ayrshare (AYRSHARE) or connect Meta for Facebook/Instagram.`,
     };
   }
 
-  async fetchAnalytics(params: AnalyticsParams): Promise<AnalyticsResult> {
-    return {
-      impressions: 120000,
-      clicks: 4500,
-      spend: 3200,
-      conversions: 140,
-      revenue: 18500,
-    };
+  async fetchAnalytics(_params: AnalyticsParams): Promise<AnalyticsResult> {
+    // No fabricated metrics: zeros until a real insights integration exists.
+    return { impressions: 0, clicks: 0, spend: 0, conversions: 0, revenue: 0 };
   }
 
   async handleWebhook(rawBody: string, headers: Record<string, string>): Promise<WebhookResult> {
@@ -65,8 +63,8 @@ export class DirectSocialAdapter implements IntegrationAdapter {
   }
 }
 
-export const instagramAdapter = new DirectSocialAdapter("INSTAGRAM");
+export const instagramAdapter = metaInstagramAdapter;
 export const linkedinAdapter = new DirectSocialAdapter("LINKEDIN");
 export const xAdapter = new DirectSocialAdapter("X");
-export const facebookAdapter = new DirectSocialAdapter("FACEBOOK");
+export const facebookAdapter = metaFacebookAdapter;
 export const pinterestAdapter = new DirectSocialAdapter("PINTEREST");
