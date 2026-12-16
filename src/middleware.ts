@@ -1,15 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifySessionToken, SESSION_COOKIE_NAME } from "@/lib/auth/session";
+import { verifySessionTokenEdge, SESSION_COOKIE_NAME } from "@/lib/auth/edge-session";
 
-// Public route prefixes that do not require workspace header
+// Public route prefixes that do not require workspace header.
+// NOTE: /api/tests/run was removed (F-02) — it must require auth and is
+// disabled entirely in production. Meta OAuth callback + webhook are
+// public because they are browser redirects / server-to-server calls
+// that carry their own cryptographic verification (state HMAC and
+// X-Hub-Signature-256 respectively).
 const PUBLIC_API_PREFIXES = [
   "/api/auth",
   "/api/health",
   "/api/webhooks",
-  "/api/tests",
+  "/api/meta/callback",
+  "/api/meta/webhook",
 ];
 
-export function middleware(req: NextRequest) {
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   // Only apply strict API enforcement to /api routes
@@ -22,13 +28,13 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // 1. Session verification via session cookie or Authorization header
+  // 1. Session verification via session cookie or Authorization header (Edge-compatible Web Crypto)
   const sessionCookie = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const authHeader = req.headers.get("authorization");
   const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.substring(7) : null;
   const tokenToVerify = sessionCookie || bearerToken;
 
-  let session = tokenToVerify ? verifySessionToken(tokenToVerify) : null;
+  let session = tokenToVerify ? await verifySessionTokenEdge(tokenToVerify) : null;
 
   // 2. Workspace scoping header verification
   const headerWorkspaceId = req.headers.get("x-workspace-id");
@@ -70,8 +76,8 @@ export function middleware(req: NextRequest) {
     );
   }
 
-  // Prevent cross-tenant impersonation: if session specifies a workspace and header claims a different one without admin authorization
-  if (session.workspaceId && targetWorkspaceId !== session.workspaceId && session.role !== "OWNER") {
+  // Prevent cross-tenant impersonation: session workspace must match target workspace
+  if (session.workspaceId && targetWorkspaceId !== session.workspaceId) {
     return NextResponse.json(
       {
         error: "Cross-Tenant Access Forbidden",
@@ -81,18 +87,28 @@ export function middleware(req: NextRequest) {
     );
   }
 
-  // Inject verified tenant identity headers for downstream Route Handlers
+  // Inject verified tenant identity headers and correlation ID for downstream Route Handlers
+  const correlationId =
+    req.headers.get("x-correlation-id") ||
+    req.headers.get("x-trace-id") ||
+    `trace-${crypto.randomUUID()}`;
+
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set("x-user-id", session.userId);
   requestHeaders.set("x-workspace-id", targetWorkspaceId);
-  requestHeaders.set("x-organization-id", session.organizationId || "org-apex-holding");
+  // P0: never fabricate a tenant — only forward a real session org.
+  if (session.organizationId) requestHeaders.set("x-organization-id", session.organizationId);
   requestHeaders.set("x-user-role", session.role);
+  requestHeaders.set("x-correlation-id", correlationId);
 
-  return NextResponse.next({
+  const res = NextResponse.next({
     request: {
       headers: requestHeaders,
     },
   });
+
+  res.headers.set("x-correlation-id", correlationId);
+  return res;
 }
 
 export const config = {

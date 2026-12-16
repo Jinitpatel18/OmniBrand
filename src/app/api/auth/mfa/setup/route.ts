@@ -6,20 +6,28 @@ import { writeAuditLog } from "@/lib/audit/audit-logger";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+/**
+ * P0 fix (2026-12-16): MFA setup previously defaulted to a demo user
+ * ("alex.chen@omnibrand.io" / "usr-admin-01" / "ws-prod-01") when no
+ * session existed — i.e. it worked for anonymous callers. It now
+ * requires a real session and uses only that session's identity.
+ */
 export async function POST(req: NextRequest) {
   try {
     const session = await getSession();
-    const userEmail = session?.email || "alex.chen@omnibrand.io";
-    const workspaceId = session?.workspaceId || "ws-prod-01";
+    if (!session) {
+      return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    }
 
-    const setup = createMfaSetup(userEmail);
+    const setup = createMfaSetup(session.email);
 
     await writeAuditLog({
-      workspaceId,
-      actorId: session?.userId || "usr-admin-01",
+      workspaceId: session.workspaceId,
+      organizationId: session.organizationId,
+      actorId: session.userId,
       action: "MFA_SETUP_INITIATED",
       entityType: "UserSecurity",
-      entityId: session?.userId || "usr-admin-01",
+      entityId: session.userId,
       metadata: { recoveryCodesGenerated: setup.recoveryCodes.length },
       ipAddress: req.headers.get("x-forwarded-for") || "127.0.0.1",
     });
@@ -31,7 +39,8 @@ export async function POST(req: NextRequest) {
       recoveryCodes: setup.recoveryCodes,
       message: "Scan OTPAuth URI in Google Authenticator or 1Password, then verify with a 6-digit code.",
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "MFA setup failed.";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

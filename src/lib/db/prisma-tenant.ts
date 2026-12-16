@@ -41,6 +41,7 @@ export const TENANT_SCOPED_MODELS = new Set([
   "AuditLog",
   "ApiCredential",
   "MediaAsset",
+  "PublishJob",
   "Template",
 ]);
 
@@ -57,12 +58,12 @@ export function validateWorkspaceScope(model: string, action: string, args: any)
     const data = args?.data;
     if (Array.isArray(data)) {
       for (const item of data) {
-        if (!item?.workspaceId) {
+        if (!item?.workspaceId && !item?.workspace_id) {
           throw new TenantIsolationViolationError(model, action, "Missing data.workspaceId in bulk create");
         }
       }
-    } else if (!data?.workspaceId) {
-      throw new TenantIsolationViolationError(model, action, "Missing data.workspaceId in create");
+    } else if (!data?.workspaceId && !data?.workspace_id) {
+      throw new TenantIsolationViolationError(model, action, "Missing data.workspace_id in create");
     }
     return;
   }
@@ -74,11 +75,11 @@ export function validateWorkspaceScope(model: string, action: string, args: any)
   }
 
   // Direct workspaceId check or compound query
-  if (!where.workspaceId && !where.workspace?.id) {
+  if (!where.workspaceId && !where.workspace_id && !where.workspace?.id) {
     throw new TenantIsolationViolationError(
       model,
       action,
-      `'where.workspaceId' is strictly required for all '${model}' queries`
+      `'where.workspace_id' is strictly required for all '${model}' queries`
     );
   }
 }
@@ -106,12 +107,53 @@ export function createScopedDb(workspaceId: string) {
   return {
     workspaceId,
     // Helper to enforce workspaceId on where clauses
-    scopeWhere: <T extends Record<string, any>>(where: T = {} as T): T & { workspaceId: string } => {
-      return { ...where, workspaceId };
+    scopeWhere: <T extends Record<string, any>>(where: T = {} as T): T & { workspace_id: string } => {
+      return { ...where, workspace_id: workspaceId };
     },
     // Helper to enforce workspaceId on mutation data
-    scopeData: <T extends Record<string, any>>(data: T): T & { workspaceId: string } => {
-      return { ...data, workspaceId };
+    scopeData: <T extends Record<string, any>>(data: T): T & { workspace_id: string } => {
+      return { ...data, workspace_id: workspaceId };
     },
   };
+}
+
+/**
+ * Returns a Prisma Client extension instance strictly bound to a tenant workspace.
+ * Automatically validates and scopes every operation to the tenant boundary.
+ */
+export function getScopedPrisma(workspaceId: string) {
+  if (!workspaceId) {
+    throw new TenantIsolationViolationError("All", "getScopedPrisma", "WorkspaceId cannot be empty");
+  }
+
+  return prisma.$extends({
+    name: "tenant-isolation-extension",
+    query: {
+      $allModels: {
+        async $allOperations({ model, operation, args, query }: any) {
+          if (TENANT_SCOPED_MODELS.has(model)) {
+            // Auto-inject workspaceId if where clause exists
+            if (["findMany", "findFirst", "findUnique", "count", "aggregate", "groupBy"].includes(operation)) {
+              args = args || {};
+              args.where = { ...args.where, workspace_id: workspaceId };
+            } else if (["create", "createMany"].includes(operation)) {
+              args = args || {};
+              if (Array.isArray(args.data)) {
+                args.data = args.data.map((item: any) => ({ ...item, workspace_id: workspaceId }));
+              } else if (args.data) {
+                args.data = { ...args.data, workspace_id: workspaceId };
+              }
+            } else if (["update", "updateMany", "delete", "deleteMany"].includes(operation)) {
+              args = args || {};
+              args.where = { ...args.where, workspace_id: workspaceId };
+            }
+
+            // Run strict validation check
+            validateWorkspaceScope(model, operation, args);
+          }
+          return query(args);
+        },
+      },
+    },
+  });
 }

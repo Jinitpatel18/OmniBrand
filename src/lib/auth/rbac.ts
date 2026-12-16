@@ -1,3 +1,5 @@
+import { createAdminClient } from "@/lib/supabase/admin";
+
 export type MemberRole = "OWNER" | "ADMIN" | "MANAGER" | "CREATOR" | "ANALYST" | "VIEWER";
 
 export type PermissionAction =
@@ -154,13 +156,51 @@ export async function requirePermission(
     throw new ForbiddenError("Tenant scoping violation: missing target workspaceId");
   }
 
-  // Look up role in memory registry or fallback to OWNER for demo admin
-  const userWorkspaces = USER_WORKSPACE_ROLES[userId];
-  const role: MemberRole | undefined = userWorkspaces
-    ? userWorkspaces[workspaceId]
-    : userId === "demo-user" || userId.startsWith("usr-admin")
-    ? "OWNER"
-    : undefined;
+  // 1. Fast path: in-memory fixture lookup for tests & synthetic roles.
+  // P0: fixtures are a dev/test convenience ONLY — in production every
+  // permission check must fall through to the memberships table.
+  const userWorkspaces =
+    process.env.NODE_ENV !== "production" ? USER_WORKSPACE_ROLES[userId] : undefined;
+  if (userWorkspaces) {
+    const role = userWorkspaces[workspaceId];
+    if (!role) {
+      throw new ForbiddenError(
+        `Cross-tenant access denied: User '${userId}' has no active membership in Workspace '${workspaceId}'`
+      );
+    }
+    const allowedActions = ROLE_PERMISSIONS[role] || [];
+    if (!allowedActions.includes(action)) {
+      throw new ForbiddenError(
+        `Permission denied: Role '${role}' lacks authority for action '${action}' in Workspace '${workspaceId}'`
+      );
+    }
+    return { authorized: true, role };
+  }
+
+  // 2. Database lookup: If not in memory fixture, query Supabase memberships table
+  let role: MemberRole | undefined;
+  if (userId && workspaceId) {
+    try {
+      const supabaseAdmin = createAdminClient();
+      const { data: member } = await supabaseAdmin
+        .from("memberships")
+        .select("role")
+        .eq("user_id", userId)
+        .eq("workspace_id", workspaceId)
+        .maybeSingle();
+
+      if (member?.role) {
+        role = member.role as MemberRole;
+      }
+    } catch (dbErr) {
+      console.warn("[RBAC_DB_LOOKUP_WARN]", dbErr);
+    }
+  }
+
+  // 3. Fallback for demo-admin only
+  if (!role && (userId === "demo-user" || userId.startsWith("usr-admin"))) {
+    role = "OWNER";
+  }
 
   // Cross-tenant boundary check: user has no membership in this workspace
   if (!role) {

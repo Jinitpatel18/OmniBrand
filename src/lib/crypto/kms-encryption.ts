@@ -5,10 +5,22 @@ export interface EncryptedPayload {
   ciphertext: string;
 }
 
-// Master encryption keys by version (simulating AWS KMS / GCP KMS keyring)
+// Master encryption keys by version (simulating AWS KMS / GCP KMS keyring).
+// F-10: no silent dev-default keys in production — refused loudly.
+function kmsKey(version: number, envValue: string | undefined, devFallback: string): Buffer {
+  if (!envValue) {
+    if (process.env.NODE_ENV === "production" && process.env.NEXT_PHASE !== "phase-production-build") {
+      throw new Error(`[OmniBrand] KMS_MASTER_KEY_V${version} is required in production`);
+    }
+    console.warn(`[OmniBrand] KMS_MASTER_KEY_V${version} unset — using INSECURE dev fallback. Set it in .env.`);
+    envValue = devFallback;
+  }
+  return crypto.createHash("sha256").update(envValue).digest();
+}
+
 const KMS_KEYRING: Record<number, Buffer> = {
-  1: crypto.createHash("sha256").update(process.env.KMS_MASTER_KEY_V1 || "omnibrand_kms_key_v1_secure_2026").digest(),
-  2: crypto.createHash("sha256").update(process.env.KMS_MASTER_KEY_V2 || "omnibrand_kms_key_v2_rotated_2026").digest(),
+  1: kmsKey(1, process.env.KMS_MASTER_KEY_V1, "omnibrand_kms_key_v1_secure_2026"),
+  2: kmsKey(2, process.env.KMS_MASTER_KEY_V2, "omnibrand_kms_key_v2_rotated_2026"),
 };
 
 export const CURRENT_KMS_VERSION = 2;

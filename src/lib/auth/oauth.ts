@@ -51,8 +51,13 @@ export class OAuthProvider {
 
   // Mock / Real Token Exchange & Profile Fetch
   async exchangeCodeForProfile(code: string, codeVerifier?: string): Promise<OAuthUserProfile> {
+    // P0: the deterministic mock profile must NEVER be reachable in
+    // production (previously missing clientSecret silently mocked).
+    if (process.env.NODE_ENV === "production" && !this.config.clientSecret) {
+      throw new Error("OAuth provider is not configured (missing client secret).");
+    }
     if (code === "mock_oauth_code" || !this.config.clientSecret) {
-      // Deterministic mock profile for tests & sandbox
+      // Deterministic mock profile for tests & sandbox (development only)
       return {
         providerId: "google-10928374921",
         email: "alex.chen@omnibrand.io",

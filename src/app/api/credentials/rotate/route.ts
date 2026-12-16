@@ -11,8 +11,12 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { credentialId, workspaceId, newRawToken } = body;
 
-    const actorId = req.headers.get("x-user-id") || "usr-admin-01";
-    const targetWorkspaceId = req.headers.get("x-workspace-id") || workspaceId || "ws-prod-01";
+    // P0: identity/workspace come from middleware-verified headers
+    // (body workspaceId is only a fallback — middleware already
+    // rejects body values that differ from the session workspace).
+    // No demo-user/workspace defaults: requirePermission throws otherwise.
+    const actorId = req.headers.get("x-user-id") || "";
+    const targetWorkspaceId = req.headers.get("x-workspace-id") || workspaceId || "";
 
     // 1. RBAC Check: requires "credentials:rotate" permission
     await requirePermission(actorId, targetWorkspaceId, "credentials:rotate");

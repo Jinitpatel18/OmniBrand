@@ -14,7 +14,13 @@ export interface SessionPayload {
 }
 
 const SESSION_COOKIE_NAME = "omnibrand_session";
-const AUTH_SECRET = process.env.AUTH_SECRET || "omnibrand_secure_auth_secret_enterprise_2026";
+const AUTH_SECRET =
+  process.env.AUTH_SECRET ||
+  (process.env.NODE_ENV !== "production"
+    ? "omnibrand_secure_auth_secret_enterprise_2026"
+    : (() => {
+        throw new Error("CRITICAL SECURITY ERROR: AUTH_SECRET environment variable is required in production.");
+      })());
 const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
 // Create signed token (HMAC-SHA256 signature attached to base64 payload)

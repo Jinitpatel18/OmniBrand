@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   MOCK_ORGANIZATION,
@@ -7,162 +8,199 @@ import {
   MOCK_USERS,
   MOCK_MEMBERSHIPS,
 } from "@/lib/mock-data/tenancy";
+import { resolveRequestContext, TenantContextError } from "@/lib/context/request-context";
+import { requirePermission, ForbiddenError, UnauthorizedError } from "@/lib/auth/rbac";
+import { writeAuditLog } from "@/lib/audit/audit-logger";
+import { UUID_REGEX } from "@/lib/db/tenant-resolver";
+import {
+  problemResponse,
+  unauthorizedResponse,
+  forbiddenResponse,
+  badRequestResponse,
+  serverErrorResponse,
+} from "@/lib/http/problem-details";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function GET(request: Request) {
+const CreateWorkspaceSchema = z.object({
+  name: z.string().min(1, "Workspace name is required"),
+  timezone: z.string().default("UTC"),
+});
+
+const UpdateOrgSchema = z.object({
+  name: z.string().min(1).optional(),
+  billingEmail: z.string().email().optional(),
+  customDomain: z.string().optional(),
+});
+
+export async function GET(request: NextRequest) {
+  const instance = "/api/tenancy";
   try {
+    const context = await resolveRequestContext(request);
     const supabase = createAdminClient();
-    const { searchParams } = new URL(request.url);
-    const workspaceId = searchParams.get("workspaceId") || request.headers.get("x-workspace-id");
 
-    // 1. Fetch real organizations from Supabase
-    const { data: dbOrgs, error: orgErr } = await supabase
-      .from("organizations")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    // 2. Fetch real workspaces from Supabase
-    const { data: dbWorkspaces, error: wsErr } = await supabase
-      .from("workspaces")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    // 3. Fetch real brands from Supabase
-    const { data: dbBrands, error: brandErr } = await supabase
-      .from("brands")
-      .select("*, brand_kits(*)")
-      .order("created_at", { ascending: false });
-
+    // 1. Fetch user's verified Organization strictly by organizationId
     let organization = MOCK_ORGANIZATION;
-    if (dbOrgs && dbOrgs.length > 0) {
-      const org = dbOrgs[0];
-      organization = {
-        id: org.id,
-        name: org.name,
-        slug: org.slug,
-        plan: org.plan || "ENTERPRISE",
-        whiteLabel: true,
-        billingEmail: "admin@omnibrand.ai",
-        customDomain: "hub.omnibrand.ai",
-        aiCreditsLimit: org.ai_credits_limit || 100000,
-        aiCreditsUsed: org.ai_credits_used || 0,
-        msgCreditsLimit: 50000,
-        msgCreditsUsed: 0,
-        createdAt: org.created_at,
-        updatedAt: org.updated_at || org.created_at,
-      };
-    }
+    if (UUID_REGEX.test(context.organizationId)) {
+      const { data: orgData } = await supabase
+        .from("organizations")
+        .select("*")
+        .eq("id", context.organizationId)
+        .single();
 
-    let workspaces = MOCK_WORKSPACES;
-    if (dbWorkspaces && dbWorkspaces.length > 0) {
-      workspaces = dbWorkspaces.map((ws: any) => ({
-        id: ws.id,
-        organizationId: ws.organization_id,
-        name: ws.name,
-        slug: ws.slug,
-        timezone: ws.timezone || "UTC",
-        createdAt: ws.created_at,
-        updatedAt: ws.updated_at || ws.created_at,
-      }));
-    }
-
-    let brands = MOCK_BRANDS;
-    if (dbBrands && dbBrands.length > 0) {
-      brands = dbBrands.map((b: any) => {
-        const bk = Array.isArray(b.brand_kits) ? b.brand_kits[0] : b.brand_kits;
-        return {
-          id: b.id,
-          workspaceId: b.workspace_id,
-          name: b.name,
-          slug: b.slug,
-          tagline: b.tagline || "",
-          description: b.description || "",
-          industry: b.industry || "Technology",
-          website: b.website || "https://",
-          isActive: b.is_active ?? true,
-          createdAt: b.created_at,
-          brandKit: {
-            id: bk?.id || `bk-${b.id}`,
-            brandId: b.id,
-            primaryColor: bk?.primary_color || "#3B82F6",
-            secondaryColor: bk?.secondary_color || "#0F172A",
-            accentColor: bk?.accent_color || "#F43F5E",
-            fontHeading: bk?.font_heading || "Plus Jakarta Sans",
-            fontBody: bk?.font_body || "Plus Jakarta Sans",
-            toneKeywords: bk?.tone_keywords || ["Modern", "Professional"],
-            toneDirectives: bk?.tone_directives || "Speak with bold clarity and strategic precision.",
-            targetAudience: bk?.target_audience || "Modern digital enterprises",
-            doNotSay: bk?.do_not_say || [],
-            mustInclude: bk?.must_include || [],
-          },
-          knowledgeBase: [],
-          socialAccounts: [],
+      if (orgData) {
+        organization = {
+          id: orgData.id,
+          name: orgData.name,
+          slug: orgData.slug,
+          plan: orgData.plan || "ENTERPRISE",
+          whiteLabel: true,
+          billingEmail: orgData.billing_email || "admin@omnibrand.ai",
+          customDomain: orgData.custom_domain || "hub.omnibrand.ai",
+          aiCreditsLimit: orgData.ai_credits_limit || 100000,
+          aiCreditsUsed: orgData.ai_credits_used || 0,
+          msgCreditsLimit: 50000,
+          msgCreditsUsed: 0,
+          createdAt: orgData.created_at,
+          updatedAt: orgData.updated_at || orgData.created_at,
         };
-      });
+      }
     }
 
-    const activeWorkspace = workspaceId
-      ? workspaces.find((w) => w.id === workspaceId) || workspaces[0]
-      : workspaces[0];
+    // 2. Fetch workspaces strictly belonging to this organization
+    let workspaces = MOCK_WORKSPACES;
+    if (UUID_REGEX.test(context.organizationId)) {
+      const { data: dbWorkspaces } = await supabase
+        .from("workspaces")
+        .select("*")
+        .eq("organization_id", context.organizationId)
+        .order("created_at", { ascending: false });
 
-    const workspaceBrands = brands.filter((b) => b.workspaceId === activeWorkspace?.id);
+      if (dbWorkspaces && dbWorkspaces.length > 0) {
+        workspaces = dbWorkspaces.map((ws: any) => ({
+          id: ws.id,
+          organizationId: ws.organization_id,
+          name: ws.name,
+          slug: ws.slug,
+          timezone: ws.timezone || "UTC",
+          createdAt: ws.created_at,
+          updatedAt: ws.updated_at || ws.created_at,
+        }));
+      }
+    }
+
+    // 3. Resolve active workspace
+    const activeWorkspace =
+      workspaces.find((w) => w.id === context.workspaceId || w.slug === context.workspaceId) ||
+      workspaces[0];
+
+    // 4. Fetch brands strictly scoped to active workspace
+    let brands = MOCK_BRANDS;
+    if (activeWorkspace && UUID_REGEX.test(activeWorkspace.id)) {
+      const { data: dbBrands } = await supabase
+        .from("brands")
+        .select("*, brand_kits(*)")
+        .eq("workspace_id", activeWorkspace.id)
+        .order("created_at", { ascending: false });
+
+      if (dbBrands && dbBrands.length > 0) {
+        brands = dbBrands.map((b: any) => {
+          const bk = Array.isArray(b.brand_kits) ? b.brand_kits[0] : b.brand_kits;
+          return {
+            id: b.id,
+            workspaceId: activeWorkspace.id,
+            name: b.name,
+            slug: b.slug,
+            tagline: b.tagline || "",
+            description: b.description || "",
+            industry: b.industry || "Technology",
+            website: b.website || "https://",
+            isActive: b.is_active ?? true,
+            createdAt: b.created_at,
+            brandKit: {
+              id: bk?.id || `bk-${b.id}`,
+              brandId: b.id,
+              primaryColor: bk?.primary_color || "#3B82F6",
+              secondaryColor: bk?.secondary_color || "#0F172A",
+              accentColor: bk?.accent_color || "#F43F5E",
+              fontHeading: bk?.font_heading || "Plus Jakarta Sans",
+              fontBody: bk?.font_body || "Plus Jakarta Sans",
+              toneKeywords: bk?.tone_keywords || ["Modern", "Professional"],
+              toneDirectives: bk?.tone_directives || "Speak with bold clarity and strategic precision.",
+              targetAudience: bk?.target_audience || "Modern digital enterprises",
+              doNotSay: bk?.do_not_say || [],
+              mustInclude: bk?.must_include || [],
+            },
+            knowledgeBase: [],
+            socialAccounts: [],
+          };
+        });
+      }
+    }
 
     return NextResponse.json({
       organization,
       workspaces,
       activeWorkspace,
-      brands: workspaceBrands.length > 0 ? workspaceBrands : brands,
+      brands,
       memberships: MOCK_MEMBERSHIPS,
       users: MOCK_USERS,
     });
   } catch (err: any) {
-    console.error("GET /api/tenancy error:", err);
-    return NextResponse.json({
-      organization: MOCK_ORGANIZATION,
-      workspaces: MOCK_WORKSPACES,
-      activeWorkspace: MOCK_WORKSPACES[0],
-      brands: MOCK_BRANDS,
-      memberships: MOCK_MEMBERSHIPS,
-      users: MOCK_USERS,
-    });
+    if (err instanceof UnauthorizedError || err.statusCode === 401) {
+      return unauthorizedResponse(err.message, instance);
+    }
+    if (err instanceof ForbiddenError || err instanceof TenantContextError || err.statusCode === 403) {
+      return forbiddenResponse(err.message, instance);
+    }
+    console.error("[TENANCY_GET_ERROR]", err);
+    return serverErrorResponse(err.message || "Failed to fetch tenancy structure", instance);
   }
 }
 
-// POST: Create a new Workspace / Sub-Company
-export async function POST(request: Request) {
+// POST: Create a new Workspace strictly under caller's organization
+export async function POST(request: NextRequest) {
+  const instance = "/api/tenancy";
   try {
-    const supabase = createAdminClient();
-    const body = await request.json();
-    const { name, timezone, organizationId } = body;
+    const context = await resolveRequestContext(request);
 
-    if (!name || !name.trim()) {
-      return NextResponse.json({ error: "Workspace / company name is required" }, { status: 400 });
+    // 1. RBAC check: only OWNER / ADMIN can create new workspaces
+    await requirePermission(context.userId, context.workspaceId, "workspace:manage");
+
+    const body = await request.json().catch(() => ({}));
+    const parseResult = CreateWorkspaceSchema.safeParse(body);
+    if (!parseResult.success) {
+      return badRequestResponse(parseResult.error.errors[0]?.message || "Invalid workspace payload", instance);
     }
 
-    let targetOrgId = organizationId;
-    const isOrgUuid = targetOrgId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetOrgId);
-    if (!isOrgUuid) {
+    const { name, timezone } = parseResult.data;
+    const supabase = createAdminClient();
+
+    // 2. Resolve verified target organization ID
+    let targetOrgId = context.organizationId;
+    if (!UUID_REGEX.test(targetOrgId)) {
+      // Find or create caller's default org
       const { data: orgList } = await supabase.from("organizations").select("id").limit(1);
       targetOrgId = orgList?.[0]?.id;
+
+      if (!targetOrgId) {
+        const { data: newOrg } = await supabase
+          .from("organizations")
+          .insert({
+            name: "OmniBrand Enterprise",
+            slug: "omnibrand-enterprise",
+            plan: "ENTERPRISE",
+          })
+          .select("id")
+          .single();
+        targetOrgId = newOrg?.id;
+      }
     }
 
-    if (!targetOrgId) {
-      // Create a default organization first if none exists
-      const { data: newOrg } = await supabase
-        .from("organizations")
-        .insert({
-          name: "OmniBrand Enterprise",
-          slug: "omnibrand-enterprise",
-          plan: "ENTERPRISE",
-        })
-        .select();
-      targetOrgId = newOrg?.[0]?.id;
-    }
+    const wsSlug = name.trim().toLowerCase().replace(/[^a-z0-9]/g, "-") + "-" + Date.now().toString(36);
 
-    const wsSlug = name.trim().toLowerCase().replace(/[^a-z0-9]/g, "-") + "-" + Math.random().toString(36).substring(2, 6);
-
+    // 3. Insert workspace strictly under caller's organization
     const { data: newWs, error: wsError } = await supabase
       .from("workspaces")
       .insert({
@@ -171,31 +209,31 @@ export async function POST(request: Request) {
         slug: wsSlug,
         timezone: timezone || "UTC",
       })
-      .select();
+      .select()
+      .single();
 
-    if (wsError) {
-      return NextResponse.json({ error: wsError.message }, { status: 500 });
+    if (wsError || !newWs) {
+      return serverErrorResponse(wsError?.message || "Failed to create workspace in database", instance);
     }
 
-    const created = newWs?.[0];
-
-    // Also auto-create a default core brand under this new workspace
+    // 4. Auto-provision default brand for this workspace
     try {
       const brandSlug = name.trim().toLowerCase().replace(/[^a-z0-9]/g, "-") + "-brand";
       const { data: newBrand } = await supabase
         .from("brands")
         .insert({
-          workspace_id: created.id,
+          workspace_id: newWs.id,
           name: `${name.trim()} Brand`,
           slug: brandSlug,
           industry: "Technology & Commerce",
           description: `Primary brand identity for ${name.trim()}`,
         })
-        .select();
+        .select()
+        .single();
 
-      if (newBrand?.[0]) {
+      if (newBrand) {
         await supabase.from("brand_kits").insert({
-          brand_id: newBrand[0].id,
+          brand_id: newBrand.id,
           primary_color: "#3B82F6",
           secondary_color: "#0F172A",
           accent_color: "#F43F5E",
@@ -203,50 +241,104 @@ export async function POST(request: Request) {
         });
       }
     } catch (brandAutoErr) {
-      console.warn("Auto brand creation warning:", brandAutoErr);
+      console.warn("[AUTO_BRAND_WARNING]", brandAutoErr);
     }
 
-    return NextResponse.json({
-      success: true,
-      workspace: created,
-      message: `Sub-company workspace "${name.trim()}" successfully created in database.`,
+    // 5. Mandatory Audit Log
+    await writeAuditLog({
+      workspaceId: newWs.id,
+      actorId: context.userId,
+      organizationId: targetOrgId,
+      action: "WORKSPACE_CREATED",
+      entityType: "Workspace",
+      entityId: newWs.id,
+      metadata: { name: newWs.name, slug: newWs.slug },
+      ipAddress: context.ipAddress,
     });
+
+    return NextResponse.json(
+      {
+        success: true,
+        workspace: newWs,
+        message: `Workspace "${name.trim()}" created successfully.`,
+      },
+      { status: 201 }
+    );
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Failed to create workspace" }, { status: 500 });
+    if (err instanceof UnauthorizedError || err.statusCode === 401) {
+      return unauthorizedResponse(err.message, instance);
+    }
+    if (err instanceof ForbiddenError || err instanceof TenantContextError || err.statusCode === 403) {
+      return forbiddenResponse(err.message, instance);
+    }
+    return serverErrorResponse(err.message || "Failed to create workspace", instance);
   }
 }
 
-// PATCH: Update Organization Profile / Settings
-export async function PATCH(request: Request) {
+// PATCH: Update Organization Profile strictly for caller's organization
+export async function PATCH(request: NextRequest) {
+  const instance = "/api/tenancy";
   try {
+    const context = await resolveRequestContext(request);
+
+    // Strict Privilege Check: Only OWNER / ADMIN can update Organization settings
+    if (context.role !== "OWNER" && context.role !== "ADMIN") {
+      return forbiddenResponse("Only Organization Owners and Admins can update organization settings", instance);
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const parseResult = UpdateOrgSchema.safeParse(body);
+    if (!parseResult.success) {
+      return badRequestResponse("Invalid organization update payload", instance);
+    }
+
+    const updates = parseResult.data;
     const supabase = createAdminClient();
-    const body = await request.json();
-    const { name, organizationId } = body;
 
-    let targetOrgId = organizationId;
-    const isOrgUuid = targetOrgId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetOrgId);
-    if (!isOrgUuid) {
-      const { data: orgList } = await supabase.from("organizations").select("id").limit(1);
-      targetOrgId = orgList?.[0]?.id;
-    }
+    if (UUID_REGEX.test(context.organizationId)) {
+      const updatePayload: Record<string, any> = {
+        updated_at: new Date().toISOString(),
+      };
+      if (updates.name) {
+        updatePayload.name = updates.name.trim();
+        updatePayload.slug = updates.name.trim().toLowerCase().replace(/[^a-z0-9]/g, "-");
+      }
+      if (updates.billingEmail) updatePayload.billing_email = updates.billingEmail;
+      if (updates.customDomain) updatePayload.custom_domain = updates.customDomain;
 
-    if (targetOrgId && name) {
-      const slug = name.trim().toLowerCase().replace(/[^a-z0-9]/g, "-");
-      await supabase
+      const { error } = await supabase
         .from("organizations")
-        .update({
-          name: name.trim(),
-          slug,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", targetOrgId);
+        .update(updatePayload)
+        .eq("id", context.organizationId);
+
+      if (error) {
+        return serverErrorResponse(error.message, instance);
+      }
     }
+
+    // Mandatory Audit Log
+    await writeAuditLog({
+      workspaceId: context.workspaceId,
+      actorId: context.userId,
+      organizationId: context.organizationId,
+      action: "ORGANIZATION_UPDATED",
+      entityType: "Organization",
+      entityId: context.organizationId,
+      metadata: updates,
+      ipAddress: context.ipAddress,
+    });
 
     return NextResponse.json({
       success: true,
-      message: "Organization profile updated successfully in Supabase database.",
+      message: "Organization profile updated successfully.",
     });
   } catch (err: any) {
-    return NextResponse.json({ error: err.message || "Failed to update organization" }, { status: 500 });
+    if (err instanceof UnauthorizedError || err.statusCode === 401) {
+      return unauthorizedResponse(err.message, instance);
+    }
+    if (err instanceof ForbiddenError || err instanceof TenantContextError || err.statusCode === 403) {
+      return forbiddenResponse(err.message, instance);
+    }
+    return serverErrorResponse(err.message || "Failed to update organization", instance);
   }
 }
