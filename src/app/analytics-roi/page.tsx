@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import { useAppStore } from "@/store";
+import { PanelLoader } from "@/components/ui/panel-loader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,13 +17,43 @@ import {
   Download,
   ShieldCheck,
 } from "lucide-react";
-import { OverviewTab } from "@/features/analytics/components/OverviewTab";
-import { ChannelPerformanceTab } from "@/features/analytics/components/ChannelPerformanceTab";
-import { CampaignFunnelTab } from "@/features/analytics/components/CampaignFunnelTab";
-import { AttributionTab } from "@/features/analytics/components/AttributionTab";
-import { EffortMatrixTab } from "@/features/analytics/components/EffortMatrixTab";
-import { SocialListeningTab } from "@/features/analytics/components/SocialListeningTab";
-import { ReportsTab } from "@/features/analytics/components/ReportsTab";
+const OverviewTab = dynamic(
+  () => import("@/features/analytics/components/OverviewTab").then((m) => m.OverviewTab),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const ChannelPerformanceTab = dynamic(
+  () =>
+    import("@/features/analytics/components/ChannelPerformanceTab").then(
+      (m) => m.ChannelPerformanceTab
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const CampaignFunnelTab = dynamic(
+  () =>
+    import("@/features/analytics/components/CampaignFunnelTab").then(
+      (m) => m.CampaignFunnelTab
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const AttributionTab = dynamic(
+  () => import("@/features/analytics/components/AttributionTab").then((m) => m.AttributionTab),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const EffortMatrixTab = dynamic(
+  () => import("@/features/analytics/components/EffortMatrixTab").then((m) => m.EffortMatrixTab),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const SocialListeningTab = dynamic(
+  () =>
+    import("@/features/analytics/components/SocialListeningTab").then(
+      (m) => m.SocialListeningTab
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const ReportsTab = dynamic(
+  () => import("@/features/analytics/components/ReportsTab").then((m) => m.ReportsTab),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
 
 export default function AnalyticsRoiPage() {
   const { brands, activeBrandId } = useAppStore();

@@ -330,7 +330,18 @@ export async function PUT(request: NextRequest) {
     const { brandId, ...updates } = parsed.data;
     const supabaseAdmin = createAdminClient();
 
-    // 1. Update brands table
+    // Tenant guard: the brand must belong to this workspace before any write.
+    const { data: ownedBrand } = await supabaseAdmin
+      .from("brands")
+      .select("id")
+      .eq("id", brandId)
+      .eq("workspace_id", workspace.id)
+      .maybeSingle();
+    if (!ownedBrand) {
+      return notFoundResponse(`Brand '${brandId}' not found in workspace`, instance);
+    }
+
+    // 1. Update brands table (scoped to workspace)
     const brandUpdates: any = {};
     if (updates.name) brandUpdates.name = updates.name;
     if (updates.primaryColor) brandUpdates.primary_color = updates.primaryColor;
@@ -339,7 +350,8 @@ export async function PUT(request: NextRequest) {
       await supabaseAdmin
         .from("brands")
         .update(brandUpdates)
-        .eq("id", brandId);
+        .eq("id", brandId)
+        .eq("workspace_id", workspace.id);
     }
 
     // 2. Update brand_kits table

@@ -32,8 +32,9 @@ export async function GET(req: NextRequest) {
     }
 
     // CSRF: state issued by /api/auth/login must round-trip.
+    // Missing state cookie or missing state param is rejected (no bypass).
     const expectedState = req.cookies.get("oauth_state")?.value;
-    if (expectedState && state !== expectedState) {
+    if (!expectedState || !state || state !== expectedState) {
       return NextResponse.json({ error: "Invalid OAuth state." }, { status: 400 });
     }
 

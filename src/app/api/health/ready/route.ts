@@ -21,6 +21,8 @@ export async function GET() {
   let dbLatencyMs = 0;
   let dbError: string | undefined;
   let recentJobs: any[] = [];
+  let redisStatus: "CONNECTED" | "DEGRADED" = "CONNECTED";
+  let redisError: string | undefined;
 
   try {
     const supabase = createAdminClient();
@@ -41,6 +43,19 @@ export async function GET() {
     dbStatus = "DEGRADED";
     dbError = err?.message || "Database connection probe failed";
     dbLatencyMs = Date.now() - dbStart;
+  }
+
+  try {
+    const redisClient = (publishingQueue as any).getRedisClient?.();
+    if (redisClient?.ping) {
+      await redisClient.ping();
+    } else if (!process.env.REDIS_URL) {
+      redisStatus = "DEGRADED";
+      redisError = "REDIS_URL not configured";
+    }
+  } catch (err: any) {
+    redisStatus = "DEGRADED";
+    redisError = err?.message || "Redis connection failed";
   }
 
   // Merge DB publish_jobs counts into live metrics if in-memory queue is empty (serverless cold start)
@@ -68,6 +83,11 @@ export async function GET() {
       ...(dbError ? { error: dbError } : {}),
     },
     {
+      name: "Redis (BullMQ)",
+      status: redisStatus,
+      ...(redisError ? { error: redisError } : {}),
+    },
+    {
       name: "Publishing Job Queue",
       status: queueStatus,
       depth: queueMetrics.depth,
@@ -80,7 +100,7 @@ export async function GET() {
     },
   ];
 
-  const allHealthy = dbStatus === "CONNECTED" && kmsStatus === "INITIALIZED" && queueStatus === "READY";
+  const allHealthy = dbStatus === "CONNECTED" && redisStatus === "CONNECTED" && kmsStatus === "INITIALIZED" && queueStatus === "READY";
 
   return NextResponse.json(
     {

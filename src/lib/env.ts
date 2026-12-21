@@ -103,6 +103,20 @@ export function getServerEnv(): ServerEnv {
   return cached;
 }
 
+export function isLinkedinConfigured(): boolean {
+  return Boolean(process.env.LINKEDIN_CLIENT_ID && process.env.LINKEDIN_CLIENT_SECRET);
+}
+
+export function getLinkedinConfig() {
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  return {
+    clientId: process.env.LINKEDIN_CLIENT_ID || "",
+    clientSecret: process.env.LINKEDIN_CLIENT_SECRET || "",
+    redirectUri: process.env.LINKEDIN_REDIRECT_URI || `${appUrl}/api/linkedin/callback`,
+    appUrl,
+  };
+}
+
 export function isMetaConfigured(): boolean {
   const appId = process.env.META_APP_ID;
   const appSecret = process.env.META_APP_SECRET;

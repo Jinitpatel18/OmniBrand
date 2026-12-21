@@ -1,16 +1,30 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { useAppStore } from "@/store";
+import { PanelLoader } from "@/components/ui/panel-loader";
 import { CrmContactItem, SavedSegment, LifecycleStage } from "@/types";
 import {
   MOCK_CRM_CONTACTS,
   MOCK_SAVED_SEGMENTS,
 } from "@/lib/mock-data/crm";
-import { ContactTableView } from "@/features/crm/components/ContactTableView";
-import { ContactDetailDrawer } from "@/features/crm/components/ContactDetailDrawer";
-import { LeadPipelineBoard } from "@/features/crm/components/LeadPipelineBoard";
-import { SegmentRuleBuilder } from "@/features/crm/components/SegmentRuleBuilder";
+const ContactTableView = dynamic(
+  () => import("@/features/crm/components/ContactTableView").then((m) => m.ContactTableView),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const ContactDetailDrawer = dynamic(
+  () => import("@/features/crm/components/ContactDetailDrawer").then((m) => m.ContactDetailDrawer),
+  { ssr: false }
+);
+const LeadPipelineBoard = dynamic(
+  () => import("@/features/crm/components/LeadPipelineBoard").then((m) => m.LeadPipelineBoard),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const SegmentRuleBuilder = dynamic(
+  () => import("@/features/crm/components/SegmentRuleBuilder").then((m) => m.SegmentRuleBuilder),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

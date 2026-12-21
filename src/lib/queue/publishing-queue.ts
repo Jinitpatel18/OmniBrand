@@ -135,15 +135,11 @@ class DistributedJobQueue {
         channelResults.push(channelSimulator(channel));
       } else {
         // Real ADAPTER_REGISTRY routing with circuit-breaker protection
+        // Route each channel through the adapter registry. TIKTOK maps to
+        // the Ayrshare adapter in the registry, so it is handled like any
+        // other channel (no hardcoded failure).
         const adapter = getAdapter(channel) || getAdapter("AYRSHARE");
-        if (channel === "TIKTOK") {
-          channelResults.push({
-            channel,
-            status: "FAILED",
-            errorCode: "ERR_AUTH_EXPIRED",
-            errorMessage: "TikTok direct publishing API token expired or restricted",
-          });
-        } else if (adapter) {
+        if (adapter) {
           try {
             const pubRes = await adapter.publish({
               content: payload.caption,
@@ -175,11 +171,12 @@ class DistributedJobQueue {
             });
           }
         } else {
+          // F-09: never fabricate a published post for an unknown channel.
           channelResults.push({
             channel,
-            status: "PUBLISHED",
-            postId: `pub-${channel.toLowerCase()}-${Date.now()}`,
-            publishedAt: new Date().toISOString(),
+            status: "FAILED",
+            errorCode: "ERR_AUTH_EXPIRED",
+            errorMessage: `No adapter registered for channel '${channel}'`,
           });
         }
       }

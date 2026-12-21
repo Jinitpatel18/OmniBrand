@@ -1,12 +1,32 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import { useAppStore } from "@/store";
+import { PanelLoader } from "@/components/ui/panel-loader";
 import { CampaignItem } from "@/lib/mock-data/campaigns";
-import { CampaignListView } from "@/features/campaign/components/CampaignListView";
-import { CampaignDetailView } from "@/features/campaign/components/CampaignDetailView";
-import { CreateCampaignDrawer } from "@/features/campaign/components/CreateCampaignDrawer";
-import { ContentCalendar } from "@/features/campaign/components/ContentCalendar";
+const CampaignListView = dynamic(
+  () => import("@/features/campaign/components/CampaignListView").then((m) => m.CampaignListView),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const CampaignDetailView = dynamic(
+  () =>
+    import("@/features/campaign/components/CampaignDetailView").then(
+      (m) => m.CampaignDetailView
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const CreateCampaignDrawer = dynamic(
+  () =>
+    import("@/features/campaign/components/CreateCampaignDrawer").then(
+      (m) => m.CreateCampaignDrawer
+    ),
+  { ssr: false }
+);
+const ContentCalendar = dynamic(
+  () => import("@/features/campaign/components/ContentCalendar").then((m) => m.ContentCalendar),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Megaphone, Calendar, Table, Plus } from "lucide-react";

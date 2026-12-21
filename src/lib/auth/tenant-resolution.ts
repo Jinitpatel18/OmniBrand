@@ -36,7 +36,7 @@ export class TenantProvisioningError extends Error {
 
 /** Read-only: tenant from the memberships table, or null. Throws on DB error. */
 export async function resolveTenantFromMemberships(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // Structural admin client (Supabase service-role) — intentionally untyped here.
   admin: any,
   userId: string,
 ): Promise<ResolvedTenant | null> {
@@ -65,7 +65,7 @@ function slugify(raw: string, fallback: string): string {
  * Throws TenantProvisioningError after best-effort cleanup on failure.
  */
 export async function provisionTenantForUser(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // Structural admin client (Supabase service-role) — intentionally untyped here.
   admin: any,
   user: { id: string; email?: string | null; user_metadata?: Record<string, unknown> } ,
   opts: { name?: string | null; companyName?: string | null; avatarUrl?: string | null } = {},
@@ -142,7 +142,7 @@ export async function provisionTenantForUser(
  * signin migration); read paths (/me) pass false.
  */
 export async function resolveOrProvisionTenant(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // Structural admin client (Supabase service-role) — intentionally untyped here.
   admin: any,
   user: { id: string; email?: string | null; user_metadata?: Record<string, unknown> },
   opts: { name?: string | null; companyName?: string | null; provisionIfMissing?: boolean } = {},

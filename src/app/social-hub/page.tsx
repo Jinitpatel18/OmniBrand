@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import { useAppStore } from "@/store";
+import { PanelLoader } from "@/components/ui/panel-loader";
 import { Platform, SocialAccount } from "@/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,8 +23,17 @@ import {
   X,
 } from "lucide-react";
 import { formatNumber, formatDate } from "@/lib/utils";
-import { SocialEngagementFeed } from "@/features/social/components/SocialEngagementFeed";
-import { MetaConnectPanel } from "@/features/social/components/MetaConnectPanel";
+const SocialEngagementFeed = dynamic(
+  () =>
+    import("@/features/social/components/SocialEngagementFeed").then(
+      (m) => m.SocialEngagementFeed
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const MetaConnectPanel = dynamic(
+  () => import("@/features/social/components/MetaConnectPanel").then((m) => m.MetaConnectPanel),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
 import { Heart, Layers } from "lucide-react";
 
 const PLATFORM_CONNECTORS: Array<{

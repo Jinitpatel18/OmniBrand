@@ -16,12 +16,24 @@ export function verifyWebhookRequest(
   rawBody: string,
   signatureHeader: string | null,
   timestampHeader: string | null,
-  secretKey = "omnibrand_webhook_shared_secret_2026"
+  secretKey?: string
 ): WebhookVerificationResult {
   // 1. Signature presence check
   if (!signatureHeader) {
     return { isValid: false, reason: "Missing provider signature header" };
   }
+
+  // Resolve the shared secret from env. Never fall back to the shipped
+  // dev default in production — fail closed instead.
+  const isProd = process.env.NODE_ENV === "production";
+  const resolvedSecret =
+    secretKey ||
+    process.env.WEBHOOK_SHARED_SECRET ||
+    (isProd ? "" : "omnibrand_webhook_shared_secret_2026");
+  if (!resolvedSecret) {
+    return { isValid: false, reason: "Webhook shared secret is not configured" };
+  }
+  secretKey = resolvedSecret;
 
   // 2. Replay attack protection: timestamp drift check (rejects if drift > 300s)
   if (timestampHeader) {

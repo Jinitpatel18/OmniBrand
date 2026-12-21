@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { SeoSettingsForm } from "@/features/seo/components/SeoSettingsForm";
 import {
   SEED_90_SEARCH_METRICS,
   SEED_12_COMPETITORS,
@@ -29,6 +30,13 @@ interface SeoOverviewTabProps {
 
 export function SeoOverviewTab({ activeBrandName }: SeoOverviewTabProps) {
   const [selectedCompetitor, setSelectedCompetitor] = useState<CompetitorBenchmarkItem | null>(null);
+  const [showSeoForm, setShowSeoForm] = useState(false);
+  const [seoSettings, setSeoSettings] = useState<any>(null);
+
+  const handleSeoSave = (data: any) => {
+    setSeoSettings(data);
+    setShowSeoForm(false);
+  };
 
   // Compute 90-day totals
   const totalImpressions = SEED_90_SEARCH_METRICS.reduce((acc, curr) => acc + curr.gscImpressions, 0);
@@ -161,7 +169,7 @@ export function SeoOverviewTab({ activeBrandName }: SeoOverviewTabProps) {
                   </td>
                   <td className="py-3 px-3">
                     <div className="flex items-center gap-2">
-                      <div className="w-20 bg-slate-900 h-2 rounded-full overflow-hidden border border-white/10">
+                      <div className="w-20 bg-[#ece8fb] dark:bg-[#ffffff14] h-2 rounded-full overflow-hidden border border-[#8b5cf6]/20">
                         <div
                           className="bg-[var(--brand-primary)] h-full rounded-full"
                           style={{ width: `${comp.shareOfVoice * 3.5}%` }}
@@ -180,7 +188,7 @@ export function SeoOverviewTab({ activeBrandName }: SeoOverviewTabProps) {
                       {comp.topFormats.map((f, fIdx) => (
                         <span
                           key={fIdx}
-                          className="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300 border border-white/5"
+                          className="px-1.5 py-0.5 rounded text-[10px] bg-[#ede9fe] text-[#5b21b6] border border-[#8b5cf6]/20 dark:bg-[#ffffff0f] dark:text-[#d9d6ef] dark:border-[#ffffff14]"
                         >
                           {f}
                         </span>
@@ -245,6 +253,22 @@ export function SeoOverviewTab({ activeBrandName }: SeoOverviewTabProps) {
           </div>
         </div>
       )}
+
+      {/* SEO Settings Button & Form */}
+      <div className="pt-4 border-t border-white/10">
+        <Button onClick={() => setShowSeoForm(!showSeoForm)}>
+          {showSeoForm ? "Hide SEO Settings Form" : "Edit Brand SEO Settings"}
+        </Button>
+        {showSeoForm && (
+          <div className="mt-4 p-4 rounded-xl border border-white/10 glass-card">
+            <SeoSettingsForm
+              brandId="brand-1" // Replace with actual dynamic brandId
+              initialData={seoSettings}
+              onSave={handleSeoSave}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }

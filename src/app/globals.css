@@ -596,3 +596,484 @@ html:not(.dark) input::placeholder,
 html:not(.dark) textarea::placeholder {
   color: #64748b !important;
 }
+
+/* ==========================================================================
+   LANDING PAGE v7 — GEN-Z 3D AESTHETIC UTILITIES
+   Self-contained landing classes. Literal colors only, so the light-mode
+   override block above never clashes with the dark landing surface.
+   ========================================================================== */
+
+.lp-root {
+  background-color: #06060f;
+  color: #f6f3ff;
+  background-image:
+    radial-gradient(circle at 12% -10%, rgba(139, 92, 246, 0.22), transparent 42%),
+    radial-gradient(circle at 88% 4%, rgba(255, 45, 149, 0.16), transparent 38%);
+}
+
+.lp-grid {
+  background-image:
+    linear-gradient(rgba(139, 92, 246, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(139, 92, 246, 0.16) 1px, transparent 1px);
+  background-size: 52px 52px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000 15%, transparent 72%);
+  mask-image: radial-gradient(ellipse at 50% 0%, #000 15%, transparent 72%);
+}
+
+.lp-glass {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
+.lp-lift {
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+}
+.lp-lift:hover {
+  transform: translateY(-6px);
+  border-color: rgba(196, 181, 253, 0.45);
+  box-shadow: 0 28px 70px -30px rgba(139, 92, 246, 0.85);
+}
+
+.lp-gradient-text {
+  background-image: linear-gradient(100deg, #c4b5fd 0%, #ff5db1 42%, #ffd166 72%, #22d3ee 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.lp-shine {
+  animation: lp-shine 6s linear infinite;
+}
+@keyframes lp-shine {
+  to { background-position: -200% center; }
+}
+
+.lp-marquee {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.lp-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: lp-marquee 34s linear infinite;
+}
+.lp-marquee:hover .lp-marquee-track {
+  animation-play-state: paused;
+}
+@keyframes lp-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.lp-blob {
+  animation: lp-blob 18s ease-in-out infinite;
+}
+.lp-blob-slow {
+  animation-duration: 24s;
+  animation-delay: -7s;
+}
+@keyframes lp-blob {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(6%, -5%, 0) scale(1.08); }
+  66% { transform: translate3d(-4%, 5%, 0) scale(0.95); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-shine,
+  .lp-marquee-track,
+  .lp-blob {
+    animation: none !important;
+  }
+}
+
+/* ==========================================================================
+   APP PAGES — GEN-Z AESTHETIC (2026-12-21)
+   Same visual language as the landing page: midnight surface, violet / pink /
+   amber / cyan accents, glass cards, glow lifts. Scoped to `.app-ui` so the
+   landing page is never affected. Full light-mode counterpart included.
+   ========================================================================== */
+
+.app-ui {
+  --app-bg: #06060f;
+  --app-surface: rgba(255, 255, 255, 0.045);
+  --app-surface-2: rgba(255, 255, 255, 0.07);
+  --app-border: rgba(255, 255, 255, 0.1);
+  --app-border-strong: rgba(196, 181, 253, 0.45);
+  --app-text: #f6f3ff;
+  --app-muted: #a6a3c2;
+  --app-accent: #c4b5fd;
+  --app-gradient: linear-gradient(100deg, #8b5cf6, #ff2d95 55%, #ff8a3d);
+  background-color: var(--app-bg);
+  color: var(--app-text);
+}
+
+html.light .app-ui {
+  --app-bg: #f6f4ff;
+  --app-surface: #ffffff;
+  --app-surface-2: #f1eeff;
+  --app-border: rgba(139, 92, 246, 0.16);
+  --app-border-strong: rgba(139, 92, 246, 0.45);
+  --app-text: #12102a;
+  --app-muted: #5b5778;
+  --app-accent: #6d28d9;
+}
+
+/* Dark mode page surface */
+html.dark .app-ui {
+  background-image:
+    radial-gradient(circle at 10% -10%, rgba(139, 92, 246, 0.2), transparent 42%),
+    radial-gradient(circle at 90% 0%, rgba(255, 45, 149, 0.14), transparent 38%);
+}
+
+/* Light mode page surface: soft lavender haze */
+html.light .app-ui {
+  background-image:
+    radial-gradient(circle at 8% -10%, rgba(139, 92, 246, 0.14), transparent 42%),
+    radial-gradient(circle at 92% 2%, rgba(255, 45, 149, 0.1), transparent 40%),
+    radial-gradient(circle at 50% 110%, rgba(34, 211, 238, 0.1), transparent 46%);
+}
+
+/* ---------- Cards: landing glass in dark, soft elevated white in light ---------- */
+html.dark .app-ui .glass-card,
+html.dark .app-ui main [class*="dark:bg-slate-900"],
+html.dark .app-ui main [class*="bg-slate-900/"],
+html.dark .app-ui main [class*="bg-slate-950/"] {
+  background:
+    radial-gradient(120% 120% at 0% 0%, rgba(139, 92, 246, 0.14), transparent 55%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 20px 50px -35px rgba(0, 0, 0, 0.85);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+}
+
+html.dark .app-ui .glass-card:hover,
+html.dark .app-ui main article[class*="dark:bg-slate-900"]:hover,
+html.dark .app-ui main [class*="rounded-2xl"][class*="dark:bg-slate-900"]:hover {
+  border-color: rgba(196, 181, 253, 0.45) !important;
+  box-shadow: 0 28px 70px -30px rgba(139, 92, 246, 0.75);
+  transform: translateY(-2px);
+}
+
+html.light .app-ui .glass-card,
+html.light .app-ui main [class*="dark:bg-slate-900"] {
+  background: linear-gradient(145deg, #ffffff, #fbfaff) !important;
+  border-color: rgba(139, 92, 246, 0.16) !important;
+  box-shadow: 0 18px 45px -30px rgba(109, 40, 217, 0.45);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+}
+
+html.light .app-ui .glass-card:hover,
+html.light .app-ui main article[class*="dark:bg-slate-900"]:hover {
+  border-color: rgba(139, 92, 246, 0.42) !important;
+  box-shadow: 0 24px 55px -28px rgba(139, 92, 246, 0.5);
+  transform: translateY(-2px);
+}
+
+/* Panels (sidebar / topbar / dropdown) */
+html.dark .app-ui .glass-panel {
+  background: rgba(11, 10, 28, 0.78);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+html.dark .app-ui .glass-dropdown {
+  background: linear-gradient(165deg, #14102b, #0a0918) !important;
+  border-color: rgba(196, 181, 253, 0.22) !important;
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(139, 92, 246, 0.12);
+}
+
+html.light .app-ui .glass-panel {
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(139, 92, 246, 0.14);
+}
+
+html.light .app-ui .glass-dropdown {
+  background: #ffffff !important;
+  border-color: rgba(139, 92, 246, 0.2) !important;
+  box-shadow: 0 22px 55px -22px rgba(109, 40, 217, 0.35);
+}
+
+/* ---------- Headings and muted text: warm landing palette in dark ---------- */
+html.dark .app-ui main h1 {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: transparent;
+  background-image: linear-gradient(100deg, #ffffff 0%, #e4dcff 30%, #f0abfc 62%, #ffd166 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+html.dark .app-ui main [class*="dark:text-slate-400"],
+html.dark .app-ui main [class*="dark:text-slate-500"] {
+  color: #a6a3c2 !important;
+}
+
+html.dark .app-ui main [class*="dark:text-slate-300"],
+html.dark .app-ui main [class*="dark:text-slate-200"] {
+  color: #d9d6ef !important;
+}
+
+html.light .app-ui main h1 {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #12102a;
+}
+
+/* ---------- Primary buttons / active tabs: landing gradient + glow ---------- */
+.app-ui [class*="bg-[var(--brand-primary)]"]:not([class*="bg-[var(--brand-primary)]/"]),
+.app-ui .app-btn-primary {
+  background-color: transparent !important;
+  background-image: linear-gradient(100deg, #8b5cf6, #ff2d95 55%, #ff8a3d) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+  box-shadow: 0 14px 34px -16px rgba(255, 45, 149, 0.85);
+  transition: transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease;
+}
+
+.app-ui [class*="bg-[var(--brand-primary)]"]:not([class*="bg-[var(--brand-primary)]/"]):hover,
+.app-ui .app-btn-primary:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+  box-shadow: 0 18px 42px -14px rgba(255, 45, 149, 0.95);
+}
+
+/* ---------- Tables: glass header + violet hover ---------- */
+html.dark .app-ui main thead th {
+  background-color: rgba(139, 92, 246, 0.1) !important;
+  color: #d8d4f5 !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+html.dark .app-ui main tbody tr {
+  color: #e9e6ff !important;
+  border-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+html.dark .app-ui main tbody tr:hover {
+  background-color: rgba(139, 92, 246, 0.08) !important;
+}
+
+html.light .app-ui main thead th {
+  background-color: rgba(139, 92, 246, 0.07) !important;
+  color: #4338ca !important;
+  font-family: var(--font-mono), monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+html.light .app-ui main tbody tr:hover {
+  background-color: rgba(139, 92, 246, 0.05) !important;
+}
+
+/* ---------- Forms: landing inputs ---------- */
+html.dark .app-ui input:not([type="checkbox"]):not([type="radio"]),
+html.dark .app-ui select,
+html.dark .app-ui textarea {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #f6f3ff !important;
+}
+
+html.dark .app-ui input::placeholder,
+html.dark .app-ui textarea::placeholder {
+  color: #8b88a8 !important;
+}
+
+html.light .app-ui input:not([type="checkbox"]):not([type="radio"]),
+html.light .app-ui select,
+html.light .app-ui textarea {
+  border-color: rgba(139, 92, 246, 0.22) !important;
+}
+
+/* Scrollbars on the app surface */
+html.dark .app-ui ::-webkit-scrollbar-thumb {
+  background: rgba(196, 181, 253, 0.22);
+}
+html.dark .app-ui ::-webkit-scrollbar-thumb:hover {
+  background: rgba(196, 181, 253, 0.4);
+}
+
+/* Light mode: chips, pills, tracks and avatars that used raw bg-slate-800
+   used to render black. Give them a soft lavender tone that matches the UI. */
+html.light .app-ui .bg-slate-800,
+html.light .app-ui [class*="bg-slate-800/"] {
+  background-color: #ede9fe !important;
+  border-color: rgba(139, 92, 246, 0.2) !important;
+}
+
+/* ==========================================================================
+   3D AMBIENT BACKGROUND (app pages)
+   CSS-only 3D layer behind the app: tilted orbit rings, perspective grid
+   floor and floating wireframe diamonds. Dark + light friendly, and fully
+   stopped for users who prefer reduced motion.
+   ========================================================================== */
+.app-bg3d {
+  perspective: 1200px;
+  perspective-origin: 50% 35%;
+}
+
+/* Perspective grid floor that scrolls toward the viewer */
+.bg3d-floor {
+  position: absolute;
+  left: -25%;
+  right: -25%;
+  bottom: -16%;
+  height: 76%;
+  background-image:
+    linear-gradient(rgba(139, 92, 246, 0.34) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(139, 92, 246, 0.34) 1px, transparent 1px);
+  background-size: 72px 72px;
+  transform: rotateX(66deg);
+  transform-origin: 50% 100%;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 72%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 72%, transparent);
+  animation: bg3d-floor-move 14s linear infinite;
+  opacity: 0.42;
+}
+html.light .bg3d-floor {
+  opacity: 0.26;
+}
+@keyframes bg3d-floor-move {
+  from { background-position: 0 0; }
+  to { background-position: 0 72px; }
+}
+
+/* Orbit systems: tilted rings spinning in 3D */
+.bg3d-orbit-wrap {
+  position: absolute;
+  width: 640px;
+  height: 640px;
+  transform-style: preserve-3d;
+  opacity: 0.8;
+}
+html.light .bg3d-orbit-wrap {
+  opacity: 0.62;
+}
+.bg3d-orbit-1 {
+  top: -70px;
+  right: 2%;
+}
+.bg3d-orbit-2 {
+  width: 600px;
+  height: 600px;
+  bottom: -170px;
+  left: -80px;
+  opacity: 0.62;
+}
+.bg3d-orbit {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: bg3d-orbit-spin 36s linear infinite;
+}
+.bg3d-orbit-reverse {
+  animation-direction: reverse;
+  animation-duration: 48s;
+}
+@keyframes bg3d-orbit-spin {
+  from { transform: rotateX(64deg) rotateZ(0deg); }
+  to { transform: rotateX(64deg) rotateZ(360deg); }
+}
+.bg3d-ring {
+  position: absolute;
+  border-radius: 9999px;
+  border: 1px solid rgba(196, 181, 253, 0.42);
+  box-shadow: 0 0 26px rgba(139, 92, 246, 0.28), inset 0 0 26px rgba(139, 92, 246, 0.14);
+}
+.bg3d-ring-a { inset: 6%; }
+.bg3d-ring-b {
+  inset: 24%;
+  border-style: dashed;
+  border-color: rgba(255, 93, 177, 0.45);
+}
+.bg3d-ring-c {
+  inset: 41%;
+  border-color: rgba(34, 211, 238, 0.42);
+}
+.bg3d-core {
+  position: absolute;
+  inset: 44%;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #c4b5fd 38%, #8b5cf6 64%, transparent 74%);
+  box-shadow: 0 0 70px 14px rgba(139, 92, 246, 0.45);
+}
+.bg3d-sat {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #ff5db1, #ffb84d);
+  box-shadow: 0 0 22px 5px rgba(255, 45, 149, 0.7);
+}
+.bg3d-sat-a { transform: translate(-50%, -50%) translateX(310px); }
+.bg3d-sat-b {
+  width: 10px;
+  height: 10px;
+  background: linear-gradient(135deg, #22d3ee, #c4b5fd);
+  box-shadow: 0 0 20px 4px rgba(34, 211, 238, 0.65);
+  transform: translate(-50%, -50%) translateX(-160px);
+}
+
+/* Floating 3D diamonds */
+.bg3d-float {
+  position: absolute;
+  transform-style: preserve-3d;
+  animation: bg3d-float 18s ease-in-out infinite;
+}
+.bg3d-float-1 { top: 16%; left: 21%; }
+.bg3d-float-2 { top: 54%; right: 13%; animation-delay: -6s; animation-duration: 22s; }
+.bg3d-float-3 { top: 26%; right: 30%; animation-delay: -11s; animation-duration: 26s; }
+@keyframes bg3d-float {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate3d(1, 1, 0, 0deg); }
+  50% { transform: translate3d(0, -26px, 60px) rotate3d(1, 1, 0, 180deg); }
+}
+.bg3d-diamond {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  border: 1px solid rgba(196, 181, 253, 0.35);
+  background: linear-gradient(145deg, rgba(139, 92, 246, 0.18), rgba(255, 45, 149, 0.08));
+  box-shadow: 0 0 34px rgba(139, 92, 246, 0.28);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  animation: bg3d-diamond-spin 20s linear infinite;
+}
+.bg3d-diamond-sm {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border-color: rgba(255, 93, 177, 0.38);
+}
+@keyframes bg3d-diamond-spin {
+  from { transform: rotate3d(1, 1, 0, 0deg); }
+  to { transform: rotate3d(1, 1, 0, 360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.dark .app-ui .glass-card,
+  html.dark .app-ui main [class*="dark:bg-slate-900"],
+  html.light .app-ui .glass-card,
+  html.light .app-ui main [class*="dark:bg-slate-900"] {
+    transition: none;
+    transform: none !important;
+  }
+  .bg3d-floor,
+  .bg3d-orbit,
+  .bg3d-float,
+  .bg3d-diamond {
+    animation: none !important;
+  }
+}

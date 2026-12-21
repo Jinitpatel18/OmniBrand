@@ -1,20 +1,57 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
+import dynamic from "next/dynamic";
 import { useAppStore } from "@/store";
+import { PanelLoader } from "@/components/ui/panel-loader";
 import { MediaAssetItem, ContentTemplateItem, Platform, ContentStatus, AspectRatio } from "@/types";
 import {
   MOCK_MEDIA_ASSETS,
   MOCK_CONTENT_TEMPLATES,
   MOCK_CONTENT_FOLDERS,
 } from "@/lib/mock-data/content-studio";
-import { MediaFolderTree } from "@/features/content-studio/components/MediaFolderTree";
-import { AssetGalleryView } from "@/features/content-studio/components/AssetGalleryView";
-import { AssetTableView } from "@/features/content-studio/components/AssetTableView";
-import { AssetCalendarView } from "@/features/content-studio/components/AssetCalendarView";
-import { AssetDetailDrawer } from "@/features/content-studio/components/AssetDetailDrawer";
-import { UploadModal } from "@/features/content-studio/components/UploadModal";
-import { TemplateGallery } from "@/features/content-studio/components/TemplateGallery";
+const MediaFolderTree = dynamic(
+  () =>
+    import("@/features/content-studio/components/MediaFolderTree").then(
+      (m) => m.MediaFolderTree
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const AssetGalleryView = dynamic(
+  () =>
+    import("@/features/content-studio/components/AssetGalleryView").then(
+      (m) => m.AssetGalleryView
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const AssetTableView = dynamic(
+  () =>
+    import("@/features/content-studio/components/AssetTableView").then((m) => m.AssetTableView),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const AssetCalendarView = dynamic(
+  () =>
+    import("@/features/content-studio/components/AssetCalendarView").then(
+      (m) => m.AssetCalendarView
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const AssetDetailDrawer = dynamic(
+  () =>
+    import("@/features/content-studio/components/AssetDetailDrawer").then(
+      (m) => m.AssetDetailDrawer
+    ),
+  { ssr: false }
+);
+const UploadModal = dynamic(
+  () => import("@/features/content-studio/components/UploadModal").then((m) => m.UploadModal),
+  { ssr: false }
+);
+const TemplateGallery = dynamic(
+  () =>
+    import("@/features/content-studio/components/TemplateGallery").then((m) => m.TemplateGallery),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

@@ -36,11 +36,12 @@ export async function GET(
     const challenge = searchParams.get("hub.challenge");
 
     const expectedToken =
+      process.env.META_WEBHOOK_VERIFY_TOKEN ||
       process.env.META_VERIFY_TOKEN ||
       process.env.WEBHOOK_SHARED_SECRET ||
-      "omnibrand_webhook_shared_secret_2026";
+      (process.env.NODE_ENV !== "production" ? "omnibrand_webhook_shared_secret_2026" : "");
 
-    if (mode === "subscribe" && token === expectedToken) {
+    if (expectedToken && mode === "subscribe" && token === expectedToken) {
       return new Response(challenge || "", {
         status: 200,
         headers: { "Content-Type": "text/plain" },

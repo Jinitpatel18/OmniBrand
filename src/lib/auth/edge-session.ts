@@ -73,7 +73,8 @@ export async function verifySessionTokenEdge(token: string): Promise<SessionPayl
       return null;
     }
 
-    const jsonString = atob(payloadB64.replace(/-/g, "+").replace(/_/g, "/"));
+    const payloadBytes = base64UrlToUint8Array(payloadB64);
+    const jsonString = new TextDecoder().decode(payloadBytes);
     const payload: SessionPayload = JSON.parse(jsonString);
 
     const now = Math.floor(Date.now() / 1000);

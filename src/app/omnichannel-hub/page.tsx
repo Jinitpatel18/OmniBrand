@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import { useAppStore } from "@/store";
+import { PanelLoader } from "@/components/ui/panel-loader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,12 +14,40 @@ import {
   ContactItem,
 } from "@/lib/mock-data/omnichannel";
 import { OmniChannel, ConsentStatus } from "@/types";
-import { ChannelStatusBoard } from "@/features/omnichannel/components/ChannelStatusBoard";
-import { TemplateLibrary } from "@/features/omnichannel/components/TemplateLibrary";
-import { ConsentManager } from "@/features/omnichannel/components/ConsentManager";
-import { DispatchPolicyGate } from "@/features/omnichannel/components/DispatchPolicyGate";
-import { SendLogTable } from "@/features/omnichannel/components/SendLogTable";
-import { ConversationWindowView } from "@/features/omnichannel/components/ConversationWindowView";
+const ChannelStatusBoard = dynamic(
+  () =>
+    import("@/features/omnichannel/components/ChannelStatusBoard").then(
+      (m) => m.ChannelStatusBoard
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const TemplateLibrary = dynamic(
+  () =>
+    import("@/features/omnichannel/components/TemplateLibrary").then((m) => m.TemplateLibrary),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const ConsentManager = dynamic(
+  () => import("@/features/omnichannel/components/ConsentManager").then((m) => m.ConsentManager),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const DispatchPolicyGate = dynamic(
+  () =>
+    import("@/features/omnichannel/components/DispatchPolicyGate").then(
+      (m) => m.DispatchPolicyGate
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const SendLogTable = dynamic(
+  () => import("@/features/omnichannel/components/SendLogTable").then((m) => m.SendLogTable),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const ConversationWindowView = dynamic(
+  () =>
+    import("@/features/omnichannel/components/ConversationWindowView").then(
+      (m) => m.ConversationWindowView
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
 import {
   Radio,
   Layers,

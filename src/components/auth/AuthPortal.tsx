@@ -119,33 +119,32 @@ export function AuthPortal() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#060913] text-slate-900 dark:text-slate-100 flex flex-col justify-center items-center p-4 sm:p-6 lg:p-8 relative selection:bg-[var(--brand-primary)] selection:text-white">
-      {/* Background Ambient Glow */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        <div
-          className="absolute -top-[10%] left-1/2 -translate-x-1/2 w-[70vw] h-[70vw] max-w-[800px] max-h-[800px] rounded-full opacity-[0.06] dark:opacity-[0.10] blur-[140px]"
-          style={{ backgroundColor: "var(--brand-primary, #3B82F6)" }}
-        />
+    <div className="app-ui min-h-screen text-slate-900 dark:text-[#f6f3ff] flex flex-col justify-center items-center p-4 sm:p-6 lg:p-8 relative selection:bg-[#ff2d95] selection:text-[#ffffff]">
+      {/* Ambient landing-style backdrop */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
+        <div className="lp-grid absolute inset-0 opacity-0 dark:opacity-50" />
+        <div className="lp-blob absolute -left-32 -top-32 h-[420px] w-[420px] rounded-full bg-[#8b5cf6]/15 dark:bg-[#8b5cf6]/30 blur-[120px]" />
+        <div className="lp-blob lp-blob-slow absolute -right-32 bottom-0 h-[420px] w-[420px] rounded-full bg-[#ff2d95]/10 dark:bg-[#ff2d95]/25 blur-[130px]" />
       </div>
 
       <div className="w-full max-w-md relative z-10 space-y-6">
         {/* Brand OS Logo Header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 p-0.5 shadow-xl shadow-blue-500/20 mb-2">
-            <div className="h-full w-full rounded-[14px] bg-white dark:bg-slate-950 flex items-center justify-center shadow-inner">
-              <ShieldCheck className="h-7 w-7 text-blue-600" />
+          <div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-[linear-gradient(135deg,#8b5cf6,#ff2d95_55%,#ffb84d)] p-0.5 shadow-[0_14px_36px_-10px_rgba(255,45,149,0.85)] mb-2">
+            <div className="h-full w-full rounded-[14px] bg-white dark:bg-[#0b0a1c] flex items-center justify-center">
+              <ShieldCheck className="h-7 w-7 text-[#7c3aed] dark:text-[#c4b5fd]" />
             </div>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            OmniBrand <span className="text-blue-600">OS</span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-[#f6f3ff]">
+            OmniBrand <span className="bg-[linear-gradient(100deg,#8b5cf6,#ff2d95)] bg-clip-text text-transparent">OS</span>
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-[#a6a3c2]">
             Enterprise Autonomous Marketing & Customer Engagement
           </p>
         </div>
 
         {/* Auth Card */}
-        <div className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/70 p-6 sm:p-8 shadow-xl shadow-slate-200/50 dark:shadow-2xl backdrop-blur-xl space-y-6">
+        <div className="glass-card rounded-3xl border border-slate-200 dark:border-[#ffffff14] bg-white dark:bg-slate-900/70 p-6 sm:p-8 shadow-xl shadow-slate-200/50 dark:shadow-2xl backdrop-blur-xl space-y-6">
           {/* Sign Up / Sign In Mode Tabs */}
           <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-white/5 text-xs font-semibold">
             <button

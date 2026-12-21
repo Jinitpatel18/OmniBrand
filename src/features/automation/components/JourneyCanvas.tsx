@@ -288,7 +288,7 @@ export function JourneyCanvas({
 
   // Node Drag Palette item
   const handleAddNode = (type: string, label: string) => {
-    const newNodeId = `node-${Date.now()}`;
+    const newNodeId = `node-${crypto.randomUUID()}`;
     const newNode: Node = {
       id: newNodeId,
       type,

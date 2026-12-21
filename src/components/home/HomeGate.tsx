@@ -20,13 +20,10 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { AuthPortal } from "@/components/auth/AuthPortal";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { useAppStore } from "@/store";
 
-const AuthPortal = dynamic(
-  () => import("@/components/auth/AuthPortal").then((m) => m.AuthPortal),
-  { ssr: false },
-);
 const BrandKitManager = dynamic(
   () => import("@/features/brand-workspace/components/BrandKitManager").then((m) => m.BrandKitManager),
   { ssr: false },

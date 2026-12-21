@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import { useAppStore } from "@/store";
+import { PanelLoader } from "@/components/ui/panel-loader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,14 +18,44 @@ import {
   AlertCircle,
   Lightbulb,
 } from "lucide-react";
-import { SeoOverviewTab } from "@/features/seo/components/SeoOverviewTab";
-import { SearchConsoleTab } from "@/features/seo/components/SearchConsoleTab";
-import { Analytics4Tab } from "@/features/seo/components/Analytics4Tab";
-import { BusinessProfileTab } from "@/features/seo/components/BusinessProfileTab";
-import { KeywordsTab } from "@/features/seo/components/KeywordsTab";
-import { SiteAuditTab } from "@/features/seo/components/SiteAuditTab";
-import { ContentOptimizationTab } from "@/features/seo/components/ContentOptimizationTab";
-import { GeoAeoTab } from "@/features/seo/components/GeoAeoTab";
+const SeoOverviewTab = dynamic(
+  () => import("@/features/seo/components/SeoOverviewTab").then((m) => m.SeoOverviewTab),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const SearchConsoleTab = dynamic(
+  () => import("@/features/seo/components/SearchConsoleTab").then((m) => m.SearchConsoleTab),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const Analytics4Tab = dynamic(
+  () => import("@/features/seo/components/Analytics4Tab").then((m) => m.Analytics4Tab),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const BusinessProfileTab = dynamic(
+  () =>
+    import("@/features/seo/components/BusinessProfileTab").then((m) => m.BusinessProfileTab),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const KeywordsTab = dynamic(
+  () => import("@/features/seo/components/KeywordsTab").then((m) => m.KeywordsTab),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const SiteAuditTab = dynamic(
+  () => import("@/features/seo/components/SiteAuditTab").then((m) => m.SiteAuditTab),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const ContentOptimizationTab = dynamic(
+  () =>
+    import("@/features/seo/components/ContentOptimizationTab").then(
+      (m) => m.ContentOptimizationTab
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const GeoAeoTab = dynamic(
+  () => import("@/features/seo/components/GeoAeoTab").then((m) => m.GeoAeoTab),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+
+import { toast } from "react-hot-toast";
 
 export default function SeoGeoPage() {
   const { brands, activeBrandId } = useAppStore();
@@ -58,7 +90,7 @@ export default function SeoGeoPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-              <Compass className="h-6 w-6 text-[var(--brand-primary)]" />
+              <div className="h-6 w-6 flex items-center justify-center text-transparent bg-clip-text bg-gradient-to-tr from-[var(--brand-primary)] to-[var(--brand-secondary)]"><Compass /></div>
               <span>09 — Search Visibility & Generative Engine Intelligence</span>
             </h1>
             <Badge variant="brand" size="sm">{activeBrand?.name}</Badge>
@@ -91,8 +123,8 @@ export default function SeoGeoPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
                 isActive
-                  ? "bg-[var(--brand-primary)] text-white shadow-md shadow-[var(--brand-primary)]/20 font-bold"
-                  : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/5"
+                  ? "bg-gradient-to-br from-[var(--brand-primary)] to-[var(--brand-secondary)] text-white shadow-xl shadow-[var(--brand-primary)]/40 dark:shadow-[var(--brand-secondary)]/40 font-bold scale-[1.02]"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/5 hover:scale-[1.02]"
               }`}
             >
               <Icon className="h-4 w-4 flex-shrink-0" />

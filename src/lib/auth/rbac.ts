@@ -197,8 +197,8 @@ export async function requirePermission(
     }
   }
 
-  // 3. Fallback for demo-admin only
-  if (!role && (userId === "demo-user" || userId.startsWith("usr-admin"))) {
+  // 3. Fallback for demo-admin only — NEVER in production (privilege escalation).
+  if (!role && process.env.NODE_ENV !== "production" && (userId === "demo-user" || userId.startsWith("usr-admin"))) {
     role = "OWNER";
   }
 

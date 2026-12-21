@@ -12,7 +12,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="w-full space-y-1.5">
         {label && (
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-400">
+          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-[#c4b5fd]">
             {label}
           </label>
         )}
@@ -20,14 +20,14 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           type={type}
           ref={ref}
           className={cn(
-            "w-full rounded-xl border border-slate-300 dark:border-white/10 bg-white dark:bg-slate-900/60 px-3.5 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 backdrop-blur-md transition-all duration-150 focus:border-[var(--brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-50",
+            "w-full rounded-xl border border-slate-200 dark:border-[#ffffff14] bg-white dark:bg-[#ffffff06] px-3.5 py-2 text-sm text-slate-900 dark:text-[#f6f3ff] placeholder:text-slate-400 dark:placeholder:text-[#8b88a8] backdrop-blur-md transition-all duration-150 focus:border-[#8b5cf6] focus:outline-none focus:ring-2 focus:ring-[#8b5cf6]/30 disabled:cursor-not-allowed disabled:opacity-50",
             error && "border-rose-500 focus:border-rose-500 focus:ring-rose-500",
             className
           )}
           {...props}
         />
         {helperText && !error && (
-          <p className="text-xs text-slate-600 dark:text-slate-500">{helperText}</p>
+          <p className="text-xs text-slate-600 dark:text-[#a6a3c2]">{helperText}</p>
         )}
         {error && <p className="text-xs text-rose-400">{error}</p>}
       </div>

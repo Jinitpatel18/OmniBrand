@@ -2,16 +2,16 @@ import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site-url";
 
 /**
- * P1 SEO: sitemap with ONLY the public landing page. All other
- * routes are authenticated app screens (also disallowed in
- * robots.ts) — listing them would invite crawlers into the app.
+ * Sitemap generation must not fail the build when the database is not
+ * reachable. Only the public landing page is indexable (app screens are
+ * noindex via middleware), so the sitemap lists that single entry.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
       url: `${SITE_URL}/`,
       lastModified: new Date("2026-12-16"),
-      changeFrequency: "weekly",
+      changeFrequency: "weekly" as const,
       priority: 1,
     },
   ];

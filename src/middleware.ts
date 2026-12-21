@@ -20,7 +20,15 @@ export async function middleware(req: NextRequest) {
 
   // Only apply strict API enforcement to /api routes
   if (!pathname.startsWith("/api")) {
-    return NextResponse.next();
+    // Step 1 SEO: authenticated app screens must never be indexed.
+    // robots.txt already disallows crawling them; this header is the
+    // second lock (covers shared/linked URLs). The public landing
+    // ("/") stays indexable and gets no such header.
+    const res = NextResponse.next();
+    if (pathname !== "/") {
+      res.headers.set("X-Robots-Tag", "noindex, nofollow");
+    }
+    return res;
   }
 
   // Allow public endpoints
@@ -112,5 +120,10 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/api/:path*"],
+  matcher: [
+    "/api/:path*",
+    // Page routes (for the X-Robots-Tag noindex header above) — exclude
+    // static assets and generated SEO files that must stay crawlable.
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|favicon.svg|manifest.webmanifest|sitemap.xml|robots.txt|opengraph-image|twitter-image).*)",
+  ],
 };

@@ -8,7 +8,9 @@ import { HomeGate } from "@/components/home/HomeGate";
  * the client HomeGate after hydration.
  */
 export const metadata: Metadata = {
-  title: "OmniBrand OS — Run Every Brand. Publish Everywhere.",
+  // `absolute` prevents the layout title template from duplicating
+  // "| OmniBrand OS" after this already-brand-prefixed title.
+  title: { absolute: "OmniBrand OS — Run Every Brand. Publish Everywhere." },
   description:
     "OmniBrand OS unifies social publishing, WhatsApp/RCS/SMS, brand-aware AI content, CRM and revenue attribution in one friendly workspace for agencies and multi-brand teams. Get started in seconds — no technical skills needed.",
   alternates: { canonical: "/" },

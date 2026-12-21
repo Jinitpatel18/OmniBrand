@@ -1,16 +1,36 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
-import { CampaignComposerWizard } from "@/features/composer/components/CampaignComposerWizard";
-import { SettingsModal } from "@/components/modals/SettingsModal";
-import { AuthPortal } from "@/components/auth/AuthPortal";
-import { OnboardingWizard } from "@/components/auth/OnboardingWizard";
+import { AmbientBackdrop } from "./AmbientBackdrop";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useAppStore } from "@/store";
 import { cn } from "@/lib/utils";
+
+// Heavy overlays load on demand, only when the user opens them.
+// This keeps the first page load small and fast.
+const CampaignComposerWizard = dynamic(
+  () =>
+    import("@/features/composer/components/CampaignComposerWizard").then(
+      (m) => m.CampaignComposerWizard
+    ),
+  { ssr: false }
+);
+const SettingsModal = dynamic(
+  () => import("@/components/modals/SettingsModal").then((m) => m.SettingsModal),
+  { ssr: false }
+);
+const OnboardingWizard = dynamic(
+  () => import("@/components/auth/OnboardingWizard").then((m) => m.OnboardingWizard),
+  { ssr: false }
+);
+const AuthPortal = dynamic(
+  () => import("@/components/auth/AuthPortal").then((m) => m.AuthPortal),
+  { ssr: false }
+);
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const {
@@ -21,6 +41,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     applyBrandColorsToDom,
     isAuthenticated,
     login,
+    createModalOpen,
+    settingsModalOpen,
+    onboardingOpen,
   } = useAppStore();
   const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
@@ -68,8 +91,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!mounted) {
     // Avoid hydration layout flash
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-[#060913] dark:text-slate-100 flex items-center justify-center">
-        <div className="h-8 w-8 rounded-full border-2 border-[var(--brand-primary)] border-t-transparent animate-spin" />
+      <div className="app-ui min-h-screen flex items-center justify-center">
+        <div className="h-8 w-8 rounded-full border-2 border-[#8b5cf6] border-t-transparent animate-spin" />
       </div>
     );
   }
@@ -83,18 +106,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50/70 text-slate-900 dark:bg-[#060913] dark:text-slate-100 selection:bg-[var(--brand-primary)] selection:text-slate-950 transition-colors duration-200">
-      {/* Background Subtle Gradient Blobs */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
-        <div
-          className="absolute -top-[20%] -left-[10%] w-[50vw] h-[50vw] rounded-full opacity-[0.04] dark:opacity-[0.07] blur-[120px] transition-colors duration-700"
-          style={{ backgroundColor: "var(--brand-primary, #3B82F6)" }}
-        />
-        <div
-          className="absolute top-[40%] -right-[15%] w-[45vw] h-[45vw] rounded-full opacity-[0.03] dark:opacity-[0.05] blur-[140px] transition-colors duration-700"
-          style={{ backgroundColor: "var(--brand-accent, #F43F5E)" }}
-        />
-      </div>
+    <div className="app-ui min-h-screen text-slate-900 dark:text-[#f6f3ff] selection:bg-[#ff2d95] selection:text-[#ffffff] transition-colors duration-200">
+      {/* Ambient landing-style backdrop: 3D orbits, grid floor, aurora blobs */}
+      <AmbientBackdrop />
 
       {/* Collapsible Left Rail */}
       <Sidebar />
@@ -112,10 +126,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      {/* Global Modals */}
-      <CampaignComposerWizard />
-      <SettingsModal />
-      <OnboardingWizard />
+      {/* Global Modals (loaded on demand) */}
+      {createModalOpen && <CampaignComposerWizard />}
+      {settingsModalOpen && <SettingsModal />}
+      {onboardingOpen && <OnboardingWizard />}
     </div>
   );
 }

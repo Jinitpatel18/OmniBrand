@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { useAppStore } from "@/store";
+import { PanelLoader } from "@/components/ui/panel-loader";
 import {
   MOCK_AGENTS,
   MOCK_AGENT_RUNS,
@@ -14,10 +16,23 @@ import {
   AgentMode,
   AgentStatus,
 } from "@/types";
-import { AgentCard } from "@/features/ai-agents/components/AgentCard";
-import { AgentDetailModal } from "@/features/ai-agents/components/AgentDetailModal";
-import { EscalationInbox } from "@/features/ai-agents/components/EscalationInbox";
-import { SpendCapBanner } from "@/features/ai-agents/components/SpendCapBanner";
+const AgentCard = dynamic(
+  () => import("@/features/ai-agents/components/AgentCard").then((m) => m.AgentCard),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const AgentDetailModal = dynamic(
+  () => import("@/features/ai-agents/components/AgentDetailModal").then((m) => m.AgentDetailModal),
+  { ssr: false }
+);
+const EscalationInbox = dynamic(
+  () =>
+    import("@/features/ai-agents/components/EscalationInbox").then((m) => m.EscalationInbox),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const SpendCapBanner = dynamic(
+  () => import("@/features/ai-agents/components/SpendCapBanner").then((m) => m.SpendCapBanner),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {

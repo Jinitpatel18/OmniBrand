@@ -21,7 +21,7 @@ import {
 import { formatNumber } from "@/lib/utils";
 
 export function TopBar() {
-  const {
+  const   {
     organization,
     workspaces,
     activeWorkspaceId,
@@ -30,7 +30,7 @@ export function TopBar() {
     activeBrandId,
     setActiveBrand,
     theme,
-    toggleTheme,
+    setTheme,
     setCreateModalOpen,
     setSettingsModalOpen,
     mobileMenuOpen,
@@ -75,7 +75,7 @@ export function TopBar() {
   );
 
   return (
-    <header className="sticky top-0 z-40 h-16 w-full border-b border-slate-200 dark:border-white/10 glass-panel bg-white/95 dark:bg-slate-950/80 px-4 lg:px-6">
+    <header className="sticky top-0 z-40 h-16 w-full border-b border-slate-200/80 dark:border-[#ffffff14] bg-white/80 dark:bg-[#080714]/80 backdrop-blur-2xl px-4 lg:px-6">
       <div className="flex h-full items-center justify-between gap-3">
         {/* Left: Mobile hamburger + Org & Tenancy Switchers */}
         <div className="flex items-center gap-2 lg:gap-3">
@@ -88,9 +88,9 @@ export function TopBar() {
           </button>
 
           {/* Organization Badge */}
-          <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs font-medium text-slate-700 dark:text-slate-300">
-            <Building2 className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-            <span className="truncate max-w-[130px] font-semibold text-slate-900 dark:text-white">
+          <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-100/80 dark:bg-[#ffffff08] border border-slate-200/80 dark:border-[#ffffff14] text-xs font-medium text-slate-700 dark:text-[#d9d6ef]">
+            <Building2 className="h-3.5 w-3.5 text-slate-500 dark:text-[#8b88a8]" />
+            <span className="truncate max-w-[130px] font-semibold text-slate-900 dark:text-[#f6f3ff]">
               {organization.name}
             </span>
             <Badge variant="brand" size="sm" className="font-semibold text-[10px] tracking-wide">
@@ -108,9 +108,9 @@ export function TopBar() {
                 setBrandOpen(false);
                 setUserMenuOpen(false);
               }}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-900/60 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-xs font-medium text-slate-800 dark:text-slate-200 transition-all shadow-sm"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 dark:bg-[#ffffff08] dark:hover:bg-[#ffffff10] border border-slate-200/80 dark:border-[#ffffff14] text-xs font-medium text-slate-800 dark:text-[#e4dcff] transition-all"
             >
-              <Layers className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+              <Layers className="h-3.5 w-3.5 text-slate-500 dark:text-[#c4b5fd]" />
               <div className="text-left hidden md:block">
                 <span className="block text-[10px] uppercase text-slate-500 font-semibold leading-tight">
                   Workspace
@@ -161,7 +161,7 @@ export function TopBar() {
                 setWorkspaceOpen(false);
                 setUserMenuOpen(false);
               }}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-900/60 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-white/10 text-xs font-medium text-slate-800 dark:text-slate-200 transition-all shadow-sm"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 dark:bg-[#ffffff08] dark:hover:bg-[#ffffff10] border border-slate-200/80 dark:border-[#ffffff14] text-xs font-medium text-slate-800 dark:text-[#e4dcff] transition-all"
             >
               <div
                 className="h-3.5 w-3.5 rounded-full border border-black/10 dark:border-white/20 shadow-sm flex-shrink-0"
@@ -228,7 +228,7 @@ export function TopBar() {
             variant="brand"
             size="sm"
             onClick={() => setCreateModalOpen(true)}
-            className="flex items-center gap-1.5 font-semibold shadow-glow-brand"
+            className="flex items-center gap-1.5 font-bold rounded-full px-4"
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
             <span className="hidden sm:inline">Create</span>
@@ -236,36 +236,62 @@ export function TopBar() {
 
           {/* AI Credit Meter */}
           <div
-            className="hidden xl:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs cursor-pointer hover:bg-slate-200/80 dark:hover:bg-white/10 transition-colors shadow-sm"
+            className="hidden xl:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-100/80 dark:bg-[#ffffff08] border border-slate-200/80 dark:border-[#ffffff14] text-xs cursor-pointer hover:bg-slate-200/70 dark:hover:bg-[#ffffff10] transition-colors"
             onClick={() => setSettingsModalOpen(true, "Billing & Usage")}
             title="Click to view Billing & Usage limits"
           >
             <Sparkles className="h-3.5 w-3.5 text-amber-500" />
             <div className="flex flex-col gap-0.5">
               <div className="flex items-center justify-between gap-3 text-[10px]">
-                <span className="text-slate-500 dark:text-slate-400 font-medium">AI Credits</span>
-                <span className="font-semibold text-slate-900 dark:text-slate-200">
+                <span className="text-slate-500 dark:text-[#a6a3c2] font-medium">AI Credits</span>
+                <span className="font-semibold text-slate-900 dark:text-[#e9e6ff]">
                   {formatNumber(organization.aiCreditsUsed)} / {formatNumber(organization.aiCreditsLimit)}
                 </span>
               </div>
-              <div className="w-24 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+              <div className="w-24 h-1.5 bg-slate-200 dark:bg-[#ffffff12] rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-amber-400 to-[var(--brand-primary)] rounded-full transition-all duration-300"
+                  className="h-full bg-[linear-gradient(90deg,#ffb84d,#ff2d95,#8b5cf6)] rounded-full transition-all duration-300"
                   style={{ width: `${Math.min(aiPercentage, 100)}%` }}
                 />
               </div>
             </div>
           </div>
 
-          {/* Theme Toggle */}
-          <button
-            onClick={toggleTheme}
-            className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-white/10 transition-colors border border-transparent hover:border-slate-200 dark:hover:border-white/10"
-            aria-label="Toggle theme mode"
-            title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+          {/* Theme Toggle: Light / Dark segmented pill */}
+          <div
+            className="flex items-center gap-0.5 rounded-full border border-slate-200/80 dark:border-[#ffffff14] bg-slate-100/80 dark:bg-[#ffffff08] p-1"
+            role="group"
+            aria-label="Color theme"
           >
-            {theme === "dark" ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-700" />}
-          </button>
+            <button
+              type="button"
+              onClick={() => setTheme("light")}
+              aria-pressed={theme === "light"}
+              aria-label="Switch to light mode"
+              title="Light mode"
+              className={`p-1.5 rounded-full transition-all ${
+                theme === "light"
+                  ? "bg-[linear-gradient(135deg,#8b5cf6,#ff2d95)] text-[#ffffff] shadow-[0_6px_18px_-6px_rgba(255,45,149,0.9)]"
+                  : "text-slate-500 hover:text-slate-900 dark:text-[#a6a3c2] dark:hover:text-[#ffffff]"
+              }`}
+            >
+              <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setTheme("dark")}
+              aria-pressed={theme === "dark"}
+              aria-label="Switch to dark mode"
+              title="Dark mode"
+              className={`p-1.5 rounded-full transition-all ${
+                theme === "dark"
+                  ? "bg-[linear-gradient(135deg,#8b5cf6,#ff2d95)] text-[#ffffff] shadow-[0_6px_18px_-6px_rgba(255,45,149,0.9)]"
+                  : "text-slate-500 hover:text-slate-900 dark:text-[#a6a3c2] dark:hover:text-[#ffffff]"
+              }`}
+            >
+              <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
 
           {/* User Avatar Menu */}
           <div className="relative" ref={userRef}>
@@ -275,7 +301,7 @@ export function TopBar() {
                 setWorkspaceOpen(false);
                 setBrandOpen(false);
               }}
-              className="flex items-center gap-2 p-1.5 pl-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-white/5 dark:hover:bg-white/10 border border-slate-200 dark:border-white/10 transition-colors shadow-sm"
+              className="flex items-center gap-2 p-1.5 pl-2.5 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 dark:bg-[#ffffff08] dark:hover:bg-[#ffffff10] border border-slate-200/80 dark:border-[#ffffff14] transition-colors"
             >
               <div className="text-right hidden sm:block">
                 <p className="text-xs font-semibold text-slate-900 dark:text-white leading-tight">
@@ -285,7 +311,7 @@ export function TopBar() {
                   {currentUser?.role || "Owner"}
                 </p>
               </div>
-              <div className="h-7 w-7 rounded-lg bg-[var(--brand-primary)] text-white font-bold text-xs flex items-center justify-center border border-slate-200 dark:border-white/20 shadow-sm">
+              <div className="h-7 w-7 rounded-lg bg-[linear-gradient(135deg,#8b5cf6,#ff2d95)] text-[#ffffff] font-bold text-xs flex items-center justify-center border border-[#ffffff26] shadow-[0_6px_16px_-6px_rgba(255,45,149,0.8)]">
                 {(currentUser?.name || "AD").substring(0, 2).toUpperCase()}
               </div>
             </button>

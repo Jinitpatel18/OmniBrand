@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import { useAppStore } from "@/store";
+import { PanelLoader } from "@/components/ui/panel-loader";
 import {
   MOCK_JOURNEYS,
   MOCK_TRIGGER_LIBRARY,
@@ -16,11 +18,33 @@ import {
   EventLogItem,
   IntegrationRegistryItem,
 } from "@/types";
-import { JourneyCanvas } from "@/features/automation/components/JourneyCanvas";
-import { TriggerLibraryView } from "@/features/automation/components/TriggerLibraryView";
-import { RuleEngineView } from "@/features/automation/components/RuleEngineView";
-import { EventLogViewer } from "@/features/automation/components/EventLogViewer";
-import { IntegrationRegistryView } from "@/features/automation/components/IntegrationRegistryView";
+// JourneyCanvas pulls in React Flow, so it loads only when its tab is opened.
+const JourneyCanvas = dynamic(
+  () => import("@/features/automation/components/JourneyCanvas").then((m) => m.JourneyCanvas),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const TriggerLibraryView = dynamic(
+  () =>
+    import("@/features/automation/components/TriggerLibraryView").then(
+      (m) => m.TriggerLibraryView
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const RuleEngineView = dynamic(
+  () => import("@/features/automation/components/RuleEngineView").then((m) => m.RuleEngineView),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const EventLogViewer = dynamic(
+  () => import("@/features/automation/components/EventLogViewer").then((m) => m.EventLogViewer),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+const IntegrationRegistryView = dynamic(
+  () =>
+    import("@/features/automation/components/IntegrationRegistryView").then(
+      (m) => m.IntegrationRegistryView
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {

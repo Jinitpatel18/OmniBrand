@@ -58,16 +58,19 @@ export function GeoAeoTab() {
 
       {/* Top Section: Overall Readiness Score & LLM Engine Breakdown */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 flex flex-col justify-between space-y-2">
-          <div>
+        <div className="p-5 rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-emerald-500/20 to-emerald-600/5 flex flex-col justify-between space-y-2 relative overflow-hidden">
+          <div className="absolute top-0 right-0 p-3 opacity-10">
+            <Bot className="h-16 w-16 text-emerald-400" />
+          </div>
+          <div className="relative z-10">
             <span className="text-[11px] font-semibold text-emerald-300 uppercase tracking-wide">
               GEO Synthesis Readiness Score
             </span>
-            <div className="text-3xl font-extrabold text-emerald-400 font-mono mt-1">
+            <div className="text-4xl font-extrabold text-emerald-400 font-mono mt-1 drop-shadow-[0_0_8px_rgba(52,211,153,0.3)]">
               {evaluation.readinessScore} / 100
             </div>
           </div>
-          <span className="text-[11px] text-emerald-300/80 font-mono">
+          <span className="text-[11px] text-emerald-300/80 font-mono relative z-10">
             Optimized for LLM Citations
           </span>
         </div>
@@ -75,25 +78,27 @@ export function GeoAeoTab() {
         {evaluation.engineBreakdown.map((engine) => (
           <div
             key={engine.engine}
-            className="p-5 rounded-2xl border border-white/10 glass-card flex flex-col justify-between space-y-3"
+            className="p-5 rounded-2xl border border-white/10 glass-card flex flex-col justify-between space-y-3 hover:border-white/20 transition-all hover:translate-y-[-2px]"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-white">{engine.engine}</span>
               <span
                 className={`px-1.5 py-0.5 rounded text-[9px] font-bold font-mono ${
                   engine.status === "EXCELLENT"
-                    ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                    : "bg-blue-500/15 text-blue-400 border border-blue-500/30"
+                    ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/40"
+                    : "bg-blue-500/20 text-blue-400 border border-blue-500/40"
                 }`}
               >
                 {engine.status}
               </span>
             </div>
             <div>
-              <div className="text-2xl font-bold text-white font-mono">{engine.score}%</div>
-              <div className="w-full bg-slate-900 h-1.5 rounded-full overflow-hidden mt-1.5 border border-white/10">
+              <div className="text-2xl font-bold text-white font-mono drop-shadow-sm">{engine.score}%</div>
+              <div className="w-full bg-slate-950 h-2 rounded-full overflow-hidden mt-1.5 border border-white/5 p-[1px]">
                 <div
-                  className="bg-emerald-400 h-full rounded-full"
+                  className={`h-full rounded-full transition-all duration-1000 ${
+                    engine.score > 90 ? "bg-gradient-to-r from-emerald-500 to-teal-400" : "bg-gradient-to-r from-blue-500 to-cyan-400"
+                  }`}
                   style={{ width: `${engine.score}%` }}
                 />
               </div>
@@ -110,7 +115,9 @@ export function GeoAeoTab() {
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div>
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[var(--brand-primary)]" />
+              <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-[var(--brand-primary)] to-[var(--brand-secondary)] flex items-center justify-center text-white shadow-lg shadow-[var(--brand-primary)]/20">
+                <Sparkles className="h-4 w-4" />
+              </div>
               <span>Cross-Web Knowledge Graph Entity Consistency</span>
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">

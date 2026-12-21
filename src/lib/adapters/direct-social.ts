@@ -8,6 +8,7 @@ import {
   WebhookResult,
 } from "./base-adapter";
 import { metaFacebookAdapter, metaInstagramAdapter } from "./meta";
+import { publishViaLinkedin } from "@/lib/linkedin/publisher";
 
 export type SocialPlatformType = "INSTAGRAM" | "LINKEDIN" | "X" | "FACEBOOK" | "PINTEREST";
 
@@ -37,8 +38,36 @@ export class DirectSocialAdapter implements IntegrationAdapter {
     return true;
   }
 
-  async publish(_payload: PublishPayload): Promise<PublishResult> {
-    // F-09: never fabricate a published post. Direct LinkedIn/X/Pinterest
+  async publish(payload: PublishPayload): Promise<PublishResult> {
+    // Direct LinkedIn publishing uses the real API client in
+    // @/lib/linkedin/publisher. Requires the workspaceId in metadata so
+    // the connected account + encrypted token can be located.
+    if (this.platform === "LINKEDIN") {
+      const workspaceId = payload.metadata?.workspaceId as string | undefined;
+      if (!workspaceId) {
+        return {
+          success: false,
+          errorCode: "ERR_AUTH_EXPIRED",
+          errorMessage: "Missing workspaceId in publish metadata; cannot locate connected LinkedIn account",
+        };
+      }
+      const result = await publishViaLinkedin({
+        workspaceId,
+        text: payload.content,
+        mediaUrls: payload.mediaUrls,
+      });
+      if (!result.success) {
+        return { success: false, errorCode: result.errorCode, errorMessage: result.errorMessage };
+      }
+      return {
+        success: true,
+        postId: result.postId,
+        publishedAt: new Date().toISOString(),
+        rawResponse: { provider: "LINKEDIN_API" },
+      };
+    }
+
+    // F-09: never fabricate a published post. Direct X/Pinterest
     // APIs are not implemented yet — fail with a clear, actionable error.
     // (Facebook/Instagram use the real MetaAdapter in ./meta.ts instead.)
     return {

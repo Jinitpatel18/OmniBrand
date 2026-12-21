@@ -11,15 +11,15 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "glass", size = "md", isLoading, children, disabled, ...props }, ref) => {
     const variantStyles = {
       brand:
-        "bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-md hover:shadow-lg border border-transparent active:scale-[0.98] !text-white",
+        "app-btn-primary bg-[linear-gradient(100deg,#8b5cf6,#ff2d95_55%,#ff8a3d)] text-[#ffffff] font-bold border border-transparent active:scale-[0.98]",
       glass:
-        "bg-white/90 dark:bg-slate-900/60 hover:bg-slate-100 dark:hover:bg-slate-800/80 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 backdrop-blur-md active:scale-[0.98] shadow-sm dark:shadow-none",
+        "bg-white dark:bg-[#ffffff07] hover:bg-slate-50 dark:hover:bg-[#ffffff0f] text-slate-800 dark:text-[#e9e6ff] border border-slate-200 dark:border-[#ffffff14] hover:border-[#8b5cf6]/50 dark:hover:border-[#c4b5fd]/40 backdrop-blur-md active:scale-[0.98] shadow-sm dark:shadow-none",
       outline:
-        "bg-white dark:bg-transparent text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-white/5 hover:text-slate-900 dark:hover:text-white active:scale-[0.98] shadow-sm dark:shadow-none",
+        "bg-white dark:bg-[#ffffff05] text-slate-700 dark:text-[#e4dcff] border border-slate-200 dark:border-[#ffffff14] hover:border-[#8b5cf6]/60 dark:hover:border-[#c4b5fd]/50 hover:bg-slate-50 dark:hover:bg-[#ffffff0d] hover:text-slate-900 dark:hover:text-[#ffffff] active:scale-[0.98] shadow-sm dark:shadow-none",
       ghost:
-        "bg-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-white/5 active:scale-[0.98]",
+        "bg-transparent text-slate-600 dark:text-[#a6a3c2] hover:text-slate-900 dark:hover:text-[#f6f3ff] hover:bg-slate-100 dark:hover:bg-[#ffffff0a] active:scale-[0.98]",
       danger:
-        "bg-rose-50 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-500/40 hover:bg-rose-100 dark:hover:bg-rose-500/30 active:scale-[0.98]",
+        "bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-500/40 hover:bg-rose-100 dark:hover:bg-rose-500/25 active:scale-[0.98]",
     };
 
     const sizeStyles = {
