@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { AppShell } from "@/components/layout/AppShell";
 import { CONTACT_EMAIL } from "@/lib/landing/project-data";
@@ -12,25 +11,6 @@ const PLAUSIBLE_DOMAIN = process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN;
 const SITE_TITLE = "OmniBrand OS — AI-Powered Marketing & Customer Engagement Platform";
 const SITE_DESCRIPTION =
   "Create once. Publish everywhere. Engage intelligently. Measure everything. OmniBrand OS unifies social publishing, WhatsApp/RCS/SMS, AI content studio, CRM, SEO and revenue attribution for agencies and multi-brand teams — no coding skills needed.";
-
-/**
- * Fonts via next/font (P1): self-hosted by Next at build time with
- * preload + display:swap — replaces the render-blocking CSS @import
- * to Google Fonts (better LCP/CLS).
- */
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-mono",
-  display: "swap",
-});
 
 /** P1 SEO: proper metadataBase/canonical/OG/Twitter/robots (was title+description only). */
 export const metadata: Metadata = {
@@ -102,7 +82,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`light ${jakarta.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" className="light">
+      <head>
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+        />
+      </head>
       <body className="antialiased bg-slate-50 text-slate-900 dark:bg-[#060913] dark:text-slate-100 min-h-screen">
         {/* Structured data for search engines (P1 SEO) */}
         <script
