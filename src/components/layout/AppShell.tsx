@@ -52,10 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setMounted(true);
 
-    // Sync tenancy data (organizations, workspaces, brands) once on mount
-    useAppStore.getState().fetchTenancyData();
-
-    // Sync session from Supabase/server cookies if available
+    // Sync session from Supabase/server cookies if available, then fetch tenancy
     fetch("/api/auth/session")
       .then((res) => res.json())
       .then((data) => {
@@ -64,6 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             email: data.user.email,
             name: data.user.name,
           });
+          useAppStore.getState().fetchTenancyData();
         }
       })
       .catch(() => {});

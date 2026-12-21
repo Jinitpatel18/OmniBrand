@@ -1,5 +1,4 @@
 import type { MetadataRoute } from "next";
-import { SITE_URL } from "@/lib/site-url";
 
 /**
  * Step 1 SEO: web app manifest (installability, theme color, icons).
@@ -12,7 +11,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description:
       "Create once. Publish everywhere. Engage intelligently. Measure everything. Multi-tenant marketing OS for agencies and brands.",
     start_url: "/",
-    scope: SITE_URL,
+    scope: "/",
     display: "standalone",
     background_color: "#FFFFFF",
     theme_color: "#4F46E5",
