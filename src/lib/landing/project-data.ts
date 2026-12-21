@@ -409,6 +409,48 @@ export const KB: KbIntent[] = [
       "Hello — I'm OmniBot, briefed on the actual OmniBrand codebase in this repo. Ask me about modules, publishing, security, pricing, the stack, the roadmap, or how to run it. Try one of the suggestions below.",
     followUps: ["What is OmniBrand?", "Which modules does it have?", "How do I get started?"],
   },
+  {
+    id: "features",
+    patterns: ["feature", "safe sending", "safe dispatch", "compliance gate", "policy gate", "brand voice", "sounds like", "multi-brand", "never lose", "idempotent", "reliability", "what makes", "capabilities"],
+    answer:
+      "Four headline capabilities (see the “Why teams switch” section):\n• Safe sending, automatically — before any WhatsApp/SMS/social message goes out, OmniBrand checks consent, the 24-hour customer window and template approval; risky sends are blocked before they cause a problem.\n• AI that sounds like you — every caption, hashtag set and visual inherits your brand colours, tone of voice and audience; approve in the 5-step composer, then schedule. No writing skills needed.\n• Every client brand, safely separated — Organisation → Workspace → Brand isolation is enforced in the login layer and in every database query; Client A's data can never appear in Client B's workspace.\n• Publishing that never loses a post — scheduled posts are stored in the database and published by a background worker, even after a server restart; no duplicates, encrypted channel tokens, full audit trail.",
+    followUps: ["How does publishing work?", "How is my data kept separate?", "What does it cost?"],
+  },
+  {
+    id: "stats",
+    patterns: ["stat", "stats", "numbers", "how many", "count", "modules count", "channels count", "spin up", "10 seconds", "ten seconds", "connected"],
+    answer:
+      "Key numbers from the landing page:\n• 10 connected product modules.\n• 8 channels from one workspace (Facebook, Instagram, WhatsApp, Email, SMS & RCS, LinkedIn, plus SEO & GEO, AI Studio).\n• ~10 seconds to spin up your workspace (no setup calls).\n• 4 revenue attribution models (First-Touch, Last-Touch, Linear, Position-Based).\n• 12 pages · 33 API routes · 11 Prisma models · ~90–95% core platform complete (Dec 2026 handover report).",
+    followUps: ["Which modules does it have?", "What channels are supported?", "How do I get started?"],
+  },
+  {
+    id: "how-it-works",
+    patterns: ["how it works", "how does it work", "workflow", "flow", "steps", "composer steps", "five step", "5 step flow", "from idea"],
+    answer:
+      "From idea to scheduled post in five friendly steps (the real Campaign Composer flow):\n1. Pick the brand — loads that brand's kit (colours, fonts, tone, audience, do-not-say list).\n2. Choose platform — native cards per network, sized correctly for every surface.\n3. Create with AI — copy, hashtags and visuals that inherit your brand voice (rate-limited and credit-metered).\n4. Preview & approve — see the exact payload; approve or request revisions before anything sends.\n5. Schedule & publish — post now or schedule; jobs persist safely and publish due — restarts lose nothing.\nScheduled posts publish automatically, even after a restart.",
+    followUps: ["How does publishing work?", "What does it cost?", "How do I get started?"],
+  },
+  {
+    id: "faq",
+    patterns: ["faq", "frequently asked", "common question", "questions answered"],
+    answer:
+      "Frequently asked (see the FAQ section on the landing page):\n• What is OmniBrand OS? — a multi-tenant marketing & customer-engagement OS: one login holds your Organisation, Workspaces and each Brand, with social publishing, omnichannel messaging, AI content, CRM, SEO/GEO, automation and revenue attribution in a single Next.js app.\n• Which channels today? — Facebook Pages & Instagram Professional accounts end-to-end via the direct Meta Graph API; Ayrshare covers more networks; WhatsApp/RCS/SMS/email behind the omnichannel policy gate; LinkedIn/X/TikTok live posting is roadmap Phase 4.\n• Do I need technical skills? — No coding skills needed day-to-day; developers get extras under the hood (Next.js 14 + TypeScript, Supabase/Postgres, Docker with a publishing worker).\n• Cost? — Starter $29/mo (one brand on social), Growth $99/mo (omnichannel hub, CRM, full attribution, 5 workspaces, priority support), Enterprise $249/mo (automation, SEO/GEO, AI agents, KMS credentials, unlimited workspaces). Starter/Enterprise are proposed launch prices; online billing arrives with roadmap Phase 5; a 14-day sandbox trial is the evaluation path.\n• Data separation? — Tenant isolation enforced twice: middleware checks the workspace from your session, and every Prisma query is workspace-scoped across all 11 data models; roles Owner→Viewer are DB-backed; tokens AES-256-GCM encrypted; actions in persistent audit logs.\n• Try before committing? — Get started provisions a real workspace in ~10 seconds (user, organisation, workspace, Owner membership, Starter Brand).\n• How finished? — Dec 2026 handover report rates core platform ~90–95% complete: strict TypeScript, lint and 6-suite test pack passing, production build green; remaining polish is live OAuth for newer adapters and full browser E2E against staging.\n• Contact? — Email " + CONTACT_EMAIL + " (footer and contact section have click-to-mail; the robot assistant answers instantly).",
+    followUps: ["What does it cost?", "How is my data kept separate?", "How do I get started?"],
+  },
+  {
+    id: "tagline",
+    patterns: ["tagline", "slogan", "mission", "create once", "publish everywhere", "engage intelligently", "measure everything", "run every brand", "make it iconic", "hero"],
+    answer:
+      "OmniBrand OS — “Create once. Publish everywhere. Engage intelligently. Measure everything.” It is the unified AI-powered marketing & customer-engagement platform for agencies and multi-brand teams: one login, many brands, strict workspace isolation, brand-aware AI, compliant omnichannel dispatch and closed-loop revenue attribution.",
+    followUps: ["What is OmniBrand?", "Which modules does it have?", "How do I get started?"],
+  },
+  {
+    id: "greeting",
+    patterns: ["hello", "hi", "hey", "good morning"],
+    answer:
+      "Hello — I'm OmniBot, briefed on the actual OmniBrand codebase in this repo. Ask me about modules, publishing, security, pricing, the stack, the roadmap, how it works, features, stats, or how to run it. Try one of the suggestions below.",
+    followUps: ["What is OmniBrand?", "Which modules does it have?", "How do I get started?"],
+  },
 ];
 
 const MODULE_ALIASES: Record<string, string> = {
@@ -460,7 +502,7 @@ export function answerFromKnowledgeBase(raw: string): { answer: string; intent: 
 }
 
 export const FALLBACK_ANSWER =
-  "I can answer from the OmniBrand project files. Try asking about modules, publishing (Meta/Instagram), the stack, security & multi-tenancy, pricing, analytics/codebase size, the roadmap, or how to run it locally. For account-specific data, use your signed-in workspace — I only know the public product facts.";
+  "I can answer from the OmniBrand project files. Try asking about modules, publishing (Meta/Instagram), the stack, security & multi-tenancy, pricing, analytics/codebase size, the roadmap, how it works, features, stats, FAQ, or how to run it locally. For account-specific data, use your signed-in workspace — I only know the public product facts.";
 
 /* ------------------------------------------------------------------ */
 /* Tracking hooks — GA4 / Plausible ready, no-op until IDs are set     */
