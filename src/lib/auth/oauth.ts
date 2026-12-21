@@ -109,6 +109,6 @@ export const googleOAuth = new OAuthProvider("google", {
   authorizationUrl: "https://accounts.google.com/o/oauth2/v2/auth",
   tokenUrl: "https://oauth2.googleapis.com/token",
   userInfoUrl: "https://openidconnect.googleapis.com/v1/userinfo",
-  redirectUri: process.env.OAUTH_REDIRECT_URI || "http://localhost:3000/api/auth/callback?provider=google",
+  redirectUri: process.env.OAUTH_REDIRECT_URI || "http://localhost:3000/api/auth/callback",
   scope: "openid email profile",
 });

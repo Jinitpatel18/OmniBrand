@@ -38,13 +38,14 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Invalid OAuth state." }, { status: 400 });
     }
 
-    const profile = await googleOAuth.exchangeCodeForProfile(code);
+    const codeVerifier = req.cookies.get("oauth_code_verifier")?.value;
+    const profile = await googleOAuth.exchangeCodeForProfile(code, codeVerifier);
     if (!profile.email) {
       return NextResponse.json({ error: "OAuth profile did not include an email." }, { status: 400 });
     }
 
-    // --- Production path: bridge verified Google identity to Supabase ---
-    if (isSupabaseConfiguredServer() && process.env.NODE_ENV === "production") {
+    // --- Supabase Auth path (both local dev & production when configured) ---
+    if (isSupabaseConfiguredServer()) {
       const supabase = createServerSupabaseClient();
       const adminClient = createAdminClient();
 
@@ -102,6 +103,7 @@ export async function GET(req: NextRequest) {
 
       const res = NextResponse.redirect(new URL("/brand-workspace", req.url));
       res.cookies.delete("oauth_state");
+      res.cookies.delete("oauth_code_verifier");
       return res;
     }
 

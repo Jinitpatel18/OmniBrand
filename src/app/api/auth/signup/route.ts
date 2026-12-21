@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient, isSupabaseConfiguredServer } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { setSessionCookie } from "@/lib/auth/session";
-import { provisionTenantForUser, TenantProvisioningError } from "@/lib/auth/tenant-resolution";
+import { resolveOrProvisionTenant, TenantProvisioningError } from "@/lib/auth/tenant-resolution";
 import { writeAuditLog } from "@/lib/audit/audit-logger";
 
 export const dynamic = "force-dynamic";
@@ -67,16 +67,26 @@ export async function POST(req: NextRequest) {
 
       const user = adminResult.data.user;
 
-      // 2. Provision tenant — fail closed with cleanup of the auth user.
-      let tenant: Awaited<ReturnType<typeof provisionTenantForUser>>;
+      // 2. Resolve (if DB trigger already created) or provision tenant — fail closed with cleanup.
+      let tenant: Awaited<ReturnType<typeof resolveOrProvisionTenant>>;
       try {
-        tenant = await provisionTenantForUser(adminClient, user, { name: displayName, companyName: orgName });
-      } catch (err) {
+        tenant = await resolveOrProvisionTenant(adminClient, user, {
+          name: displayName,
+          companyName: orgName,
+          provisionIfMissing: true,
+        });
+        if (!tenant) {
+          throw new TenantProvisioningError("Tenant provisioning returned null");
+        }
+      } catch (err: any) {
         console.error("[SIGNUP_PROVISION_FAILED]", err);
         // Roll back the just-created auth user so no ghost account remains.
         await adminClient.auth.admin.deleteUser(user.id).catch(() => undefined);
         return NextResponse.json(
-          { error: "We couldn't finish setting up your workspace. Please try again." },
+          {
+            error: "We couldn't finish setting up your workspace. Please try again.",
+            ...(process.env.NODE_ENV !== "production" ? { detail: err?.message } : {}),
+          },
           { status: 500 },
         );
       }
