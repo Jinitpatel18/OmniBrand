@@ -61,3 +61,26 @@ Also fixed along the way: signup starter-brand insert wrote `primary_color` (a `
 - Supabase project config: enable email confirmation properly now that signin's auto-confirm fallback is gone (or use admin-created invites).
 - Some dev-only conveniences remain by design and are clearly guarded by `NODE_ENV !== "production"` (mock login, RBAC fixtures, tenant-resolver auto-provision, dev session secret fallbacks in `session.ts`/`edge-session.ts`, `.env.example` placeholder secrets — production startup already refuses known dev secrets via `src/lib/env.ts`).
 - `middleware.ts` still accepts the custom HMAC session cookie as the primary auth for `/api/*` (by design — it's the app session); Supabase SDK-only sessions should use `/api/auth/session`/`/me` flows above.
+
+## Owner local test results (2026-12-16, Windows machine)
+
+- `node tests/verify-invariants.js` — **ALL PASS** (6/6): health, ready, publish idempotency (duplicate key returns same job), cross-tenant rotate → 403 expected, observability 200. The `POST /api/credentials/rotate 403` in the dev log is invariants test [5] working as designed, not a regression.
+- `npm run typecheck` — **PASS**.
+- `npm test` — **6/6 suites PASS** (adapters/circuit-breaker, policy gate, attribution, tenant isolation, idempotency, composer E2E).
+- `npm run lint` — initially 3 ERRORS in `src/lib/auth/tenant-resolution.ts`: `eslint-disable` comments referenced `@typescript-eslint/no-explicit-any`, a rule not present in this project's ESLint config. Fixed 2026-12-16 by replacing the directives with plain comments; `tsc --noEmit` re-verified PASS. Remaining lint output is pre-existing **warnings only** (hooks/exhaustive-deps in content-studio files, `<img>` in SocialEngagementFeed) — not introduced by P0/P1.
+- `npm run dev` — starts and serves correctly (Next 14.2.35).
+
+## ChunkLoadError / hydration error (2026-12-16, owner browser console)
+
+Symptoms: `SyntaxError: Invalid or unexpected token`, `ChunkLoadError: Loading chunk app/layout failed (timeout: /_next/static/chunks/app/layout.js)`, hydration replacement warning, `favicon.ico 404`.
+
+Diagnosis: source files verified clean (no BOM/NUL/smart-quote corruption; `tsc --noEmit` PASS). Cause is a stale/corrupt `.next` dev chunk: the dev server kept running while layout/page/font/HomeGate structure changed underneath it; on Windows the old `app/layout.js` chunk stays locked/stale and the browser receives a non-JS/truncated response, which fails parsing and then hydration. Not a source syntax error.
+
+Fixes applied in code:
+- `src/app/icon.svg` added (same artwork as `public/favicon.svg`) so Next serves a proper icon and the `favicon.ico` 404 goes away.
+- `OrbitScene.tsx`: reduced-motion preference now read in `useEffect` instead of the `useState` initializer (initializer read `window` on the client but `false` on the server — a hydration-mismatch risk for reduced-motion users).
+
+Required local recovery (dev server must be stopped first so Windows unlocks `.next`):
+1. Ctrl+C to stop `npm run dev`.
+2. Delete the `.next` folder: PowerShell `Remove-Item -Recurse -Force .next` (in project root).
+3. `npm run dev` again, then hard-refresh the browser (Ctrl+Shift+R). If still failing, clear site data for localhost in DevTools → Application → Clear storage.

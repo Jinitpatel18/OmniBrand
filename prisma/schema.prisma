@@ -71,9 +71,13 @@ model Brand {
   updated_at   DateTime   @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
   brand_kits   BrandKit?
   workspaces   Workspace  @relation(fields: [workspace_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  campaigns    Campaign[]
-  contacts     Contact[]
-  journeys     Journey[]
+  campaigns           Campaign[]
+  contacts            Contact[]
+  journeys            Journey[]
+  brand_seo           BrandSeo?
+  brand_hreflang      BrandHreflang[]
+  brand_geo_targeting BrandGeoTargeting[]
+  brand_keywords      BrandKeyword[]
 
   @@map("brands")
 }
@@ -194,7 +198,7 @@ model PublishJob {
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   workspace_id    String    @db.Uuid
   campaign_id     String?   @db.Uuid
-  idempotency_key String?
+  idempotency_key String    @default(dbgenerated("gen_random_uuid()"))
   overall_status  String    @default("QUEUED")
   channels        String[]  @default([])
   caption         String?
@@ -214,6 +218,79 @@ model PublishJob {
   @@map("publish_jobs")
 }
 
+/// SEO metadata and settings for each brand
+model BrandSeo {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  brand_id        String    @unique @db.Uuid
+  title           String?
+  description     String?
+  keywords        String?   // JSON array of keywords
+  canonical_url   String?
+  meta_robots     String?   // e.g., "index,follow" or "noindex,nofollow"
+  open_graph_title String?
+  open_graph_description String?
+  twitter_card_title String?
+  twitter_card_description String?
+  structured_data Json      @default("{}") // JSON for any additional structured data
+  created_at      DateTime  @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at      DateTime  @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  brand           Brand     @relation(fields: [brand_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("brand_seo")
+}
+
+/// Hreflang tags for geo-targeting
+model BrandHreflang {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  brand_id     String    @db.Uuid
+  locale       String    // e.g., "en-US", "es-ES", "fr-FR"
+  href         String    // URL for this locale/region
+  hreflang     String    // e.g., "en-US", "es", "x-default"
+  priority     Int       @default(0) // For ordering/priority
+  is_active    Boolean   @default(true)
+  created_at   DateTime  @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at   DateTime  @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  brand        Brand     @relation(fields: [brand_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([brand_id, locale])
+  @@map("brand_hreflang")
+}
+
+/// Geo-targeting settings for different regions
+model BrandGeoTargeting {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  brand_id      String    @db.Uuid
+  country_code  String    // ISO 3166-1 alpha-2 country code
+  region        String?   // Optional region/state
+  language      String?   // Language preference for this region
+  priority      Int       @default(0) // For ordering/priority
+  is_active     Boolean   @default(true)
+  created_at    DateTime  @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at    DateTime  @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  brand         Brand     @relation(fields: [brand_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([brand_id, country_code, region])
+  @@map("brand_geo_targeting")
+}
+
+/// SEO keyword tracking
+model BrandKeyword {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  brand_id      String    @db.Uuid
+  keyword       String
+  target_url    String?   // URL this keyword should rank for
+  search_volume Int?      // Monthly search volume
+  difficulty    Int?      // 1-100 difficulty score
+  position      Int?      // Current position (null if not tracked)
+  last_checked DateTime? @db.Timestamptz(6)
+  created_at    DateTime  @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at    DateTime  @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  brand         Brand     @relation(fields: [brand_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([brand_id, keyword])
+  @@map("brand_keywords")
+}
+
 /// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
 model profiles {
   id              String        @id @db.Uuid
@@ -226,4 +303,60 @@ model profiles {
   created_at      DateTime      @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
   updated_at      DateTime      @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
   organizations   Organization? @relation(fields: [organization_id], references: [id], onUpdate: NoAction)
+}
+
+model MediaAsset {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id  String   @db.Uuid
+  brand_id      String?  @db.Uuid
+  name          String   @default("Generated Visual Asset")
+  url           String
+  thumbnail_url String?
+  aspect_ratio  String   @default("SQUARE_1_1")
+  width         Int      @default(1080)
+  height        Int      @default(1080)
+  format        String   @default("PNG")
+  mime_type     String   @default("image/png")
+  file_size     BigInt   @default(2048000)
+  folder_id     String?
+  tags          String[] @default([])
+  prompt_used   String?
+  model_used    String?  @default("FLUX_1_PRO")
+  status        String   @default("APPROVED")
+  created_at    DateTime @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  updated_at    DateTime @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+
+  @@map("media_assets")
+}
+
+model AuditLog {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id String?
+  workspace_id    String
+  actor_id        String
+  action          String
+  entity_type     String
+  entity_id       String
+  metadata        Json     @default("{}")
+  ip_address      String?
+  created_at      DateTime @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+
+  @@map("audit_logs")
+}
+
+model ApiCredential {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workspace_id    String    @db.Uuid
+  provider        String
+  key_name        String
+  masked_value    String
+  encrypted_value String
+  key_version     Int       @default(2)
+  status          String    @default("ACTIVE")
+  rotated_at      DateTime  @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+  last_used_at    DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(dbgenerated("timezone('utc'::text, now())")) @db.Timestamptz(6)
+
+  @@index([workspace_id])
+  @@map("api_credentials")
 }

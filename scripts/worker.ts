@@ -30,11 +30,12 @@ let publishingQueue: PublishingQueue;
 
 const POLL_MS = Number(process.env.WORKER_POLL_MS ?? 10_000);
 const BATCH = Number(process.env.WORKER_BATCH_SIZE ?? 10);
+const MAX_BACKOFF = Number(process.env.WORKER_BACKOFF_MAX_MS ?? 300_000); // Default to 5 minutes
 const ONCE = process.argv.includes("--once");
 let stopping = false;
 
 function backoffMs(attempt: number): number {
-  const base = Math.min(30_000, 1000 * Math.pow(2, attempt));
+  const base = Math.min(MAX_BACKOFF, 1000 * Math.pow(2, attempt));
   return base + Math.floor(Math.random() * 500);
 }
 

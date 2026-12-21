@@ -197,7 +197,23 @@ CREATE TABLE IF NOT EXISTS public.audit_logs (
     created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
 );
 
+-- 14. Encrypted Workspace API Credentials (AES-256-GCM)
+CREATE TABLE IF NOT EXISTS public.api_credentials (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id UUID NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL,
+    key_name TEXT NOT NULL,
+    masked_value TEXT NOT NULL,
+    encrypted_value TEXT NOT NULL,
+    key_version INT NOT NULL DEFAULT 2,
+    status TEXT NOT NULL DEFAULT 'ACTIVE',
+    rotated_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now()),
+    last_used_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc'::text, now())
+);
+
 -- Performance Indexes for Tenant-Scoped Queries
+CREATE INDEX IF NOT EXISTS idx_api_credentials_workspace_id ON public.api_credentials(workspace_id);
 CREATE INDEX IF NOT EXISTS idx_brands_workspace_id ON public.brands(workspace_id);
 CREATE INDEX IF NOT EXISTS idx_campaigns_workspace_created ON public.campaigns(workspace_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_contacts_workspace_created ON public.contacts(workspace_id, created_at DESC);
