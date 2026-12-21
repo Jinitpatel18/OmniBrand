@@ -163,7 +163,7 @@ export const ChatBot = () => {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 sm:bottom-6 sm:right-6">
+    <div className="omnibot-widget fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 sm:bottom-6 sm:right-6">
       {/* Big robot intro teaser */}
       <AnimatePresence>
         {intro && !isOpen && (
@@ -174,19 +174,19 @@ export const ChatBot = () => {
             transition={{ type: "spring", stiffness: 260, damping: 18 }}
             className="flex items-end gap-3"
           >
-            <div className="relative mb-16 w-60 rounded-3xl rounded-br-md border border-white/10 bg-[#0b0a1f]/95 p-4 shadow-2xl shadow-violet-900/40 backdrop-blur-xl">
+            <div className="relative mb-16 w-60 rounded-3xl rounded-br-md border border-[rgba(255,255,255,0.1)] bg-[#0b0a1f]/95 p-4 shadow-2xl shadow-violet-900/40 backdrop-blur-xl">
               <button
                 onClick={() => { dismissedRef.current = true; setIntro(false); }}
                 aria-label="Dismiss greeting"
-                className="absolute -right-2 -top-2 rounded-full bg-white/10 p-1 text-white/80 shadow transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/40"
+                className="absolute -right-2 -top-2 rounded-full bg-[rgba(255,255,255,0.1)] p-1 text-[rgba(255,255,255,0.8)] shadow transition hover:bg-[rgba(255,255,255,0.2)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/40"
               >
                 <X size={12} />
               </button>
-              <p className="flex items-center gap-2 text-sm font-extrabold text-white">
+              <p className="flex items-center gap-2 text-sm font-extrabold text-[#ffffff]">
                 <Sparkles className="h-4 w-4 text-[#c8ff3d]" /> Hello! I&apos;m OmniBot
               </p>
               <p className="mt-1 text-[13px] leading-snug text-[#b9b6d4]">Need help exploring OmniBrand? Tap me and ask anything.</p>
-              <button onClick={openChat} className="mt-3 w-full rounded-full bg-[linear-gradient(100deg,#8b5cf6,#ff2d95_55%,#ffb84d)] py-2 text-sm font-bold text-white shadow-md shadow-pink-600/30 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/40">
+              <button onClick={openChat} className="mt-3 w-full rounded-full bg-[linear-gradient(100deg,#8b5cf6,#ff2d95_55%,#ffb84d)] py-2 text-sm font-bold text-[#ffffff] shadow-md shadow-pink-600/30 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/40">
                 Chat with me
               </button>
             </div>
@@ -208,20 +208,20 @@ export const ChatBot = () => {
             exit={{ opacity: 0, scale: 0.92, y: 20 }}
             transition={{ type: "spring", stiffness: 320, damping: 26 }}
             aria-label="OmniBot project assistant"
-            className="flex h-[min(620px,82vh)] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#0b0a1f]/95 text-[#e9e6ff] shadow-2xl shadow-violet-900/40 backdrop-blur-xl"
+            className="flex h-[min(620px,82vh)] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[1.75rem] border border-[rgba(255,255,255,0.1)] bg-[#0b0a1f]/95 text-[#e9e6ff] shadow-2xl shadow-violet-900/40 backdrop-blur-xl"
           >
-            <header className="flex items-center justify-between border-b border-white/10 bg-[linear-gradient(100deg,#8b5cf6,#ff2d95_55%,#ffb84d)] px-5 py-3.5 text-white">
+            <header className="flex items-center justify-between border-b border-[rgba(255,255,255,0.1)] bg-[linear-gradient(100deg,#8b5cf6,#ff2d95_55%,#ffb84d)] px-5 py-3.5 text-[#ffffff]">
               <div className="flex items-center gap-3">
                 <RobotMascot className="h-12 w-12 shrink-0" />
                 <div>
                   <p className="flex items-center gap-2 font-extrabold leading-tight">
                     OmniBot
-                    <span className="rounded-full bg-white/20 px-2 py-0.5 font-mono text-[10px] font-bold">ONLINE</span>
+                    <span className="rounded-full bg-[rgba(255,255,255,0.2)] px-2 py-0.5 font-mono text-[10px] font-bold">ONLINE</span>
                   </p>
-                  <p className="text-xs text-white/80">Ask me anything about OmniBrand</p>
+                  <p className="text-xs text-[rgba(255,255,255,0.8)]">Ask me anything about OmniBrand</p>
                 </div>
               </div>
-              <button onClick={() => setIsOpen(false)} aria-label="Close chat" className="rounded-full p-1.5 text-white/80 transition hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40">
+              <button onClick={() => setIsOpen(false)} aria-label="Close chat" className="rounded-full p-1.5 text-[rgba(255,255,255,0.8)] transition hover:bg-[rgba(255,255,255,0.15)] hover:text-[#ffffff] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[rgba(255,255,255,0.4)]">
                 <X size={18} />
               </button>
             </header>
@@ -233,8 +233,8 @@ export const ChatBot = () => {
                   <div
                     className={`max-w-[85%] whitespace-pre-line rounded-3xl px-4 py-3 text-sm leading-relaxed shadow-sm ${
                       msg.role === "user"
-                        ? "rounded-br-md bg-[linear-gradient(100deg,#8b5cf6,#ff2d95)] text-white"
-                        : "rounded-bl-md border border-white/10 bg-white/5 text-[#e9e6ff]"
+                        ? "rounded-br-md bg-[linear-gradient(100deg,#8b5cf6,#ff2d95)] text-[#ffffff]"
+                        : "rounded-bl-md border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.05)] text-[#e9e6ff]"
                     }`}
                   >
                     {msg.text}
@@ -244,7 +244,7 @@ export const ChatBot = () => {
               {typing && (
                 <div className="flex items-end gap-2" aria-label="OmniBot is typing">
                   <RobotMascot waving className="h-8 w-8 shrink-0" />
-                  <div className="flex gap-1.5 rounded-3xl rounded-bl-md border border-white/10 bg-white/5 px-4 py-3 shadow-sm">
+                  <div className="flex gap-1.5 rounded-3xl rounded-bl-md border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.05)] px-4 py-3 shadow-sm">
                     {[0, 1, 2].map((d) => (
                       <span key={d} className="h-2 w-2 animate-bounce rounded-full bg-[#c8ff3d]" style={{ animationDelay: `${d * 140}ms` }} />
                     ))}
@@ -253,11 +253,11 @@ export const ChatBot = () => {
               )}
             </div>
 
-            <div className="border-t border-white/10 bg-[#0b0a1f]/80 px-4 pb-2 pt-3">
+            <div className="border-t border-[rgba(255,255,255,0.1)] bg-[#0b0a1f]/80 px-4 pb-2 pt-3">
               <div className="flex flex-wrap gap-1.5">
                 {QUICK_QUESTIONS.map((q) => (
                   <button key={q} onClick={() => void ask(q)}
-                    className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-[#c4b5fd] shadow-sm transition hover:bg-[linear-gradient(100deg,#8b5cf6,#ff2d95)] hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/40">
+                    className="rounded-full border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.05)] px-2.5 py-1 text-[11px] font-semibold text-[#c4b5fd] shadow-sm transition hover:bg-[linear-gradient(100deg,#8b5cf6,#ff2d95)] hover:text-[#ffffff] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/40">
                     {q}
                   </button>
                 ))}
@@ -266,10 +266,10 @@ export const ChatBot = () => {
                 <input
                   ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)}
                   placeholder="Ask me anything…" aria-label="Ask OmniBot a question"
-                  className="min-w-0 flex-1 rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-[#e9e6ff] placeholder:text-[#7c7996] focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-400/20"
+                  className="min-w-0 flex-1 rounded-full border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.05)] px-4 py-2.5 text-sm text-[#e9e6ff] placeholder:text-[#7c7996] focus:border-violet-400 focus:outline-none focus:ring-4 focus:ring-violet-400/20"
                 />
                 <button type="submit" disabled={!input.trim() || typing} aria-label="Send question"
-                  className="rounded-full bg-[linear-gradient(100deg,#8b5cf6,#ff2d95)] p-2.5 text-white shadow-md shadow-pink-600/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/40">
+                  className="rounded-full bg-[linear-gradient(100deg,#8b5cf6,#ff2d95)] p-2.5 text-[#ffffff] shadow-md shadow-pink-600/30 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/40">
                   <Send size={17} />
                 </button>
               </form>
@@ -291,7 +291,7 @@ export const ChatBot = () => {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 8, scale: 0.85 }}
                 transition={{ type: "spring", stiffness: 320, damping: 20 }}
-                className="pointer-events-none absolute -top-24 right-0 rounded-2xl rounded-br-md border border-white/10 bg-[#0b0a1f]/95 px-3 py-1.5 text-xs font-bold text-[#e9e6ff] shadow-xl backdrop-blur-xl"
+                className="pointer-events-none absolute -top-24 right-0 rounded-2xl rounded-br-md border border-[rgba(255,255,255,0.1)] bg-[#0b0a1f]/95 px-3 py-1.5 text-xs font-bold text-[#e9e6ff] shadow-xl backdrop-blur-xl"
               >
                 Hi there! Tap to chat
               </motion.div>
@@ -301,11 +301,11 @@ export const ChatBot = () => {
             onClick={openChat}
             aria-expanded={isOpen}
             aria-label="Open OmniBot chat"
-            className="relative flex h-16 w-16 items-center justify-center rounded-full bg-[linear-gradient(100deg,#8b5cf6,#ff2d95_55%,#ffb84d)] text-white shadow-2xl shadow-pink-600/45 transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/40"
+            className="relative flex h-16 w-16 items-center justify-center rounded-full bg-[linear-gradient(100deg,#8b5cf6,#ff2d95_55%,#ffb84d)] text-[#ffffff] shadow-2xl shadow-pink-600/45 transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/40"
           >
             <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c8ff3d] opacity-75" />
-              <span className="relative inline-flex h-4 w-4 rounded-full border-2 border-white bg-[#c8ff3d]" />
+              <span className="relative inline-flex h-4 w-4 rounded-full border-2 border-[#ffffff] bg-[#c8ff3d]" />
             </span>
             <span className={`block transition-transform ${hoverWave || intro ? "scale-110" : ""}`}>
               <RobotMascot waving={hoverWave || intro} className="h-11 w-11" />
@@ -315,7 +315,7 @@ export const ChatBot = () => {
       )}
       {isOpen && (
         <button onClick={() => setIsOpen(false)} aria-expanded={isOpen} aria-label="Close OmniBot chat"
-          className="flex h-14 w-14 items-center justify-center rounded-full bg-[linear-gradient(100deg,#8b5cf6,#ff2d95)] text-white shadow-2xl shadow-pink-600/40 transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/40">
+          className="flex h-14 w-14 items-center justify-center rounded-full bg-[linear-gradient(100deg,#8b5cf6,#ff2d95)] text-[#ffffff] shadow-2xl shadow-pink-600/40 transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-violet-300/40">
           <X size={24} />
         </button>
       )}

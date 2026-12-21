@@ -1077,3 +1077,25 @@ html.light .bg3d-orbit-wrap {
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   OMNIBOT WIDGET — always dark, immune to light-mode overrides (2026-12-21)
+   The landing page is permanently dark; the bot must stay dark even though
+   <html> carries the "light" class. Scope all overrides to .omnibot-widget.
+   ========================================================================== */
+html.light .omnibot-widget input,
+html:not(.dark) .omnibot-widget input {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #e9e6ff !important;
+}
+html.light .omnibot-widget input::placeholder,
+html:not(.dark) .omnibot-widget input::placeholder {
+  color: #7c7996 !important;
+}
+html.light .omnibot-widget textarea,
+html:not(.dark) .omnibot-widget textarea {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #e9e6ff !important;
+}
