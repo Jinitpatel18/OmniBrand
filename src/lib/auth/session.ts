@@ -14,14 +14,15 @@ export interface SessionPayload {
 }
 
 const SESSION_COOKIE_NAME = "omnibrand_session";
-const AUTH_SECRET =
-  process.env.AUTH_SECRET ||
-  (process.env.NODE_ENV !== "production"
-    ? "omnibrand_secure_auth_secret_enterprise_2026"
-    : (() => {
-        throw new Error("CRITICAL SECURITY ERROR: AUTH_SECRET environment variable is required in production.");
-      })());
 const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
+
+function getAuthSecret(): string {
+  if (process.env.AUTH_SECRET) return process.env.AUTH_SECRET;
+  if (process.env.NODE_ENV !== "production" || process.env.NEXT_PHASE === "phase-production-build") {
+    return "omnibrand_secure_auth_secret_enterprise_2026";
+  }
+  throw new Error("CRITICAL SECURITY ERROR: AUTH_SECRET environment variable is required in production.");
+}
 
 // Create signed token (HMAC-SHA256 signature attached to base64 payload)
 export function signSessionToken(payload: Omit<SessionPayload, "issuedAt" | "expiresAt">): string {
@@ -34,7 +35,7 @@ export function signSessionToken(payload: Omit<SessionPayload, "issuedAt" | "exp
 
   const payloadB64 = Buffer.from(JSON.stringify(fullPayload)).toString("base64url");
   const signature = crypto
-    .createHmac("sha256", AUTH_SECRET)
+    .createHmac("sha256", getAuthSecret())
     .update(payloadB64)
     .digest("base64url");
 
@@ -48,7 +49,7 @@ export function verifySessionToken(token: string): SessionPayload | null {
   if (!payloadB64 || !signature) return null;
 
   const expectedSignature = crypto
-    .createHmac("sha256", AUTH_SECRET)
+    .createHmac("sha256", getAuthSecret())
     .update(payloadB64)
     .digest("base64url");
 
