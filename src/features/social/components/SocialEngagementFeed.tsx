@@ -92,6 +92,8 @@ export function SocialEngagementFeed() {
     setLiveMetaJobs(mapped);
     if (mapped.length === 0 && Array.isArray(data.errors) && data.errors.length > 0) {
       setRefreshToast(`⚠ ${data.errors[0]}`);
+    } else if (!Array.isArray(data.errors) || data.errors.length === 0) {
+      setRefreshToast((prev) => (prev?.startsWith("⚠") ? null : prev));
     }
     return { count: mapped.length, errors: data.errors as string[] | undefined };
   }, [activeWorkspaceId, activeBrand?.name]);
