@@ -44,6 +44,7 @@ export async function GET(req: NextRequest) {
     dialog.searchParams.set("state", state);
     dialog.searchParams.set("scope", META_OAUTH_SCOPES.join(","));
     dialog.searchParams.set("response_type", "code");
+    dialog.searchParams.set("auth_type", "rerequest");
 
     return NextResponse.redirect(dialog.toString());
   } catch (error: any) {
