@@ -44,11 +44,14 @@ export function SocialEngagementFeed() {
   const [liveMetaJobs, setLiveMetaJobs] = useState<PublishJobItem[]>([]);
 
   const fetchLiveMetaFeed = useCallback(async () => {
-    if (!activeWorkspaceId) return { count: 0 };
-    const res = await fetch(`/api/meta/feed?workspaceId=${encodeURIComponent(activeWorkspaceId)}`);
-    if (!res.ok) return { count: 0 };
+    const isUuidWs = Boolean(activeWorkspaceId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeWorkspaceId));
+    const qs = isUuidWs && activeWorkspaceId ? `?workspaceId=${encodeURIComponent(activeWorkspaceId)}` : "";
+    const res = await fetch(`/api/meta/feed${qs}`);
+    if (!res.ok) return { count: 0, errors: [`HTTP ${res.status}`] };
     const data = await res.json().catch(() => ({}));
-    if (!data?.success || !Array.isArray(data.posts)) return { count: 0 };
+    if (!data?.success || !Array.isArray(data.posts)) {
+      return { count: 0, errors: data?.errors || [data?.error || "Invalid feed response"] };
+    }
 
     const mapped: PublishJobItem[] = data.posts.map((p: any) => ({
       id: p.id,
@@ -77,7 +80,7 @@ export function SocialEngagementFeed() {
     }));
 
     setLiveMetaJobs(mapped);
-    return { count: mapped.length };
+    return { count: mapped.length, errors: data.errors as string[] | undefined };
   }, [activeWorkspaceId, activeBrand?.name]);
 
   useEffect(() => {
@@ -101,7 +104,7 @@ export function SocialEngagementFeed() {
     const hasLiveMeta = liveMetaJobs.length > 0;
     campaigns.forEach((c) => {
       c.publishJobs?.forEach((job) => {
-        if (hasLiveMeta && (job.platform === "FACEBOOK" || job.platform === "INSTAGRAM") && job.metrics?.postUrl?.includes("/post/")) {
+        if (hasLiveMeta && (job.platform === "FACEBOOK" || job.platform === "INSTAGRAM")) {
           return;
         }
         if (!seen.has(job.id)) {
@@ -113,7 +116,7 @@ export function SocialEngagementFeed() {
 
     // 3. From store publishJobs
     storeJobs.forEach((job) => {
-      if (hasLiveMeta && (job.platform === "FACEBOOK" || job.platform === "INSTAGRAM") && job.metrics?.postUrl?.includes("/post/")) {
+      if (hasLiveMeta && (job.platform === "FACEBOOK" || job.platform === "INSTAGRAM")) {
         return;
       }
       if (!seen.has(job.id)) {
@@ -162,8 +165,9 @@ export function SocialEngagementFeed() {
         fetch("/api/campaigns").then((r) => r.json()).catch(() => ({})),
       ]);
       const cmpCount = Array.isArray(cmpRes?.campaigns) ? cmpRes.campaigns.length : 0;
-      setRefreshToast(`✓ Synced ${metaRes.count} live Meta posts (likes, comments, shares & permalinks) and ${cmpCount} campaigns.`);
-      setTimeout(() => setRefreshToast(null), 4000);
+      const errNote = metaRes.errors?.length ? ` (Warning: ${metaRes.errors[0]})` : "";
+      setRefreshToast(`✓ Synced ${metaRes.count} live Meta posts & ${cmpCount} campaigns.${errNote}`);
+      setTimeout(() => setRefreshToast(null), 5000);
     } catch {
       setRefreshToast("⚠ Unable to reach telemetry API. Showing cached metrics.");
       setTimeout(() => setRefreshToast(null), 4000);

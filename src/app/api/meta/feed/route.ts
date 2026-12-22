@@ -59,10 +59,19 @@ export async function GET(req: NextRequest) {
       if (acc.platform === "FACEBOOK") {
         const pageId = acc.page_id || acc.external_account_id;
         try {
-          const data = await graphFetch<{ data?: any[] }>(
-            `/${pageId}/posts?fields=id,message,permalink_url,full_picture,created_time,likes.summary(true),comments.summary(true),shares&limit=15`,
-            { accessToken }
-          );
+          let data: { data?: any[] };
+          try {
+            data = await graphFetch<{ data?: any[] }>(
+              `/${pageId}/posts?fields=id,message,permalink_url,full_picture,created_time,reactions.summary(total_count),comments.summary(total_count),shares&limit=15`,
+              { accessToken }
+            );
+          } catch {
+            // Fallback to basic fields if engagement summary fields are restricted
+            data = await graphFetch<{ data?: any[] }>(
+              `/${pageId}/posts?fields=id,message,permalink_url,full_picture,created_time&limit=15`,
+              { accessToken }
+            );
+          }
           for (const p of data.data || []) {
             posts.push({
               id: `meta-fb-${p.id}`,
@@ -72,7 +81,7 @@ export async function GET(req: NextRequest) {
               mediaUrl: p.full_picture || "",
               publishedAt: p.created_time || new Date().toISOString(),
               postUrl: p.permalink_url || `https://www.facebook.com/${p.id}`,
-              likes: Number(p.likes?.summary?.total_count ?? 0),
+              likes: Number(p.reactions?.summary?.total_count ?? p.likes?.summary?.total_count ?? 0),
               comments: Number(p.comments?.summary?.total_count ?? 0),
               shares: Number(p.shares?.count ?? 0),
             });

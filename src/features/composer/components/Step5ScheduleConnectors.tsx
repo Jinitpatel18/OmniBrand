@@ -164,6 +164,47 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
       "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1080&auto=format&fit=crop&q=80";
 
     const campaignId = `cmp-${Date.now()}`;
+    const rawCaption =
+      repurposedVariants[selectedPlatforms[0]]?.caption ||
+      "Campaign announcement flight dispatched through OmniBrand OS.";
+    const rawHashtags = repurposedVariants[selectedPlatforms[0]]?.hashtags || [];
+    const hashtagSuffix = rawHashtags.length > 0 ? `\n\n${rawHashtags.join(" ")}` : "";
+    const publishCaption =
+      rawHashtags.length > 0 && !rawCaption.includes(rawHashtags[0])
+        ? `${rawCaption}${hashtagSuffix}`
+        : rawCaption;
+
+    const publicMediaUrls = resolvedMediaUrl ? [resolvedMediaUrl] : [];
+    const liveUrlsByPlatform: Record<string, string> = {};
+
+    try {
+      const pubRes = await fetch("/api/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          idempotencyKey: `idemp_comp_${Date.now()}`,
+          campaignId,
+          channels: selectedPlatforms,
+          caption: publishCaption,
+          mediaUrls: publicMediaUrls,
+          ...(scheduleMode !== "IMMEDIATE" && scheduledDate ? { scheduledAt: new Date(scheduledDate).toISOString() } : {}),
+        }),
+      });
+      const pubData = await pubRes.json().catch(() => ({}));
+      const chResults = pubData?.result?.channelResults;
+      if (Array.isArray(chResults)) {
+        for (const r of chResults) {
+          if (r?.channel && r?.externalUrl) {
+            liveUrlsByPlatform[String(r.channel).toUpperCase()] = r.externalUrl;
+          } else if (r?.channel && r?.postId && String(r.channel).toUpperCase() === "FACEBOOK") {
+            liveUrlsByPlatform["FACEBOOK"] = `https://www.facebook.com/${r.postId}`;
+          }
+        }
+      }
+    } catch (err) {
+      console.error("Publish dispatch failed:", err);
+    }
+
     const newJobs = selectedPlatforms.map((platform) => ({
       id: `job-${Date.now()}-${platform.toLowerCase()}`,
       workspaceId: activeWorkspaceId,
@@ -180,131 +221,101 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
       mediaUrl: safeStoreMediaUrl,
       caption:
         repurposedVariants[platform]?.caption ||
-          "Campaign announcement flight dispatched through OmniBrand OS.",
-        metrics: {
-          views: 0,
-          likes: 0,
-          comments: 0,
-          shares: 0,
-          clicks: 0,
-          engagementRate: 0,
-          postUrl: `https://${platform.toLowerCase()}.com/post/${Date.now()}`,
-        },
-      }));
+        "Campaign announcement flight dispatched through OmniBrand OS.",
+      metrics: {
+        views: 0,
+        likes: 0,
+        comments: 0,
+        shares: 0,
+        clicks: 0,
+        engagementRate: 0,
+        postUrl: liveUrlsByPlatform[platform.toUpperCase()] || "",
+      },
+    }));
 
-      // Add to store
-      addCampaign({
-        id: campaignId,
+    // Add to store
+    addCampaign({
+      id: campaignId,
+      workspaceId: activeWorkspaceId,
+      brandId: activeBrand.id,
+      brandName: activeBrand.name,
+      brandColor: activeBrand.brandKit?.primaryColor || "#3B82F6",
+      name: campaignName,
+      description: `Omnichannel campaign across ${selectedPlatforms.join(", ")}`,
+      objective: "AWARENESS",
+      budget: 5000,
+      spendToDate: 0,
+      ownerUserId: "usr-01-elena",
+      ownerName: "Elena Rostova",
+      leadsCount: 0,
+      targetAudience: "Global Creative Professionals & Designers",
+      ctaLinks: [
+        {
+          type: "LANDING_PAGE",
+          displayText: "Explore Collection",
+          targetUrl: finalUtmUrl,
+        },
+      ],
+      channelBudgets: selectedPlatforms.map((p) => ({
+        platform: p,
+        allocatedBudget: Math.round(5000 / (selectedPlatforms.length || 1)),
+        spent: 0,
+        status: "SCHEDULED",
+        consentGated: false,
+        deliveryRate: 100,
+      })),
+      status: scheduleMode === "IMMEDIATE" ? "PUBLISHED" : "SCHEDULED",
+      startDate: effectiveScheduledAt,
+      endDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(),
+      channels: selectedPlatforms.map((p) => ({
+        platform: p,
+        aspectRatio: platformAspectRatios[p] || "SQUARE_1_1",
+        scheduledAt: scheduleMode === "IMMEDIATE" ? nowIso : perChannelSchedule[p] || effectiveScheduledAt,
+        status: scheduleMode === "IMMEDIATE" ? "PUBLISHED" : "SCHEDULED",
+      })),
+      caption: repurposedVariants[selectedPlatforms[0]]?.caption || "Flight caption",
+      hashtags: repurposedVariants[selectedPlatforms[0]]?.hashtags || ["#OmniBrand"],
+      mediaUrl: safeStoreMediaUrl,
+      aiModelUsed: "FLUX_1_PRO",
+      approvalRecord: approvalRecord
+        ? {
+            actorName: approvalRecord.actorName,
+            decision: approvalRecord.decision,
+            notes: approvalRecord.notes,
+            createdAt: approvalRecord.createdAt,
+          }
+        : {
+            actorName: "Elena Rostova",
+            decision: "APPROVED",
+            notes: "Auto-approved at final schedule stage.",
+            createdAt: new Date().toISOString(),
+          },
+      utmUrl: finalUtmUrl,
+      publishJobs: newJobs,
+    });
+
+    // Persist scheduled flight directly into the Supabase database
+    fetch("/api/campaigns", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        campaignName,
+        name: campaignName,
         workspaceId: activeWorkspaceId,
         brandId: activeBrand.id,
         brandName: activeBrand.name,
-        brandColor: activeBrand.brandKit?.primaryColor || "#3B82F6",
-        name: campaignName,
-        description: `Omnichannel campaign across ${selectedPlatforms.join(", ")}`,
         objective: "AWARENESS",
-        budget: 5000,
-        spendToDate: 0,
-        ownerUserId: "usr-01-elena",
-        ownerName: "Elena Rostova",
-        leadsCount: 0,
-        targetAudience: "Global Creative Professionals & Designers",
-        ctaLinks: [
-          {
-            type: "LANDING_PAGE",
-            displayText: "Explore Collection",
-            targetUrl: finalUtmUrl,
-          },
-        ],
-        channelBudgets: selectedPlatforms.map((p) => ({
-          platform: p,
-          allocatedBudget: Math.round(5000 / (selectedPlatforms.length || 1)),
-          spent: 0,
-          status: "SCHEDULED",
-          consentGated: false,
-          deliveryRate: 100,
-        })),
         status: scheduleMode === "IMMEDIATE" ? "PUBLISHED" : "SCHEDULED",
-        startDate: effectiveScheduledAt,
+        budget: 5000,
+        spend: 0,
+        startDate: scheduledDate,
         endDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(),
-        channels: selectedPlatforms.map((p) => ({
-          platform: p,
-          aspectRatio: platformAspectRatios[p] || "SQUARE_1_1",
-          scheduledAt: scheduleMode === "IMMEDIATE" ? nowIso : perChannelSchedule[p] || effectiveScheduledAt,
-          status: scheduleMode === "IMMEDIATE" ? "PUBLISHED" : "SCHEDULED",
-        })),
-        caption: repurposedVariants[selectedPlatforms[0]]?.caption || "Flight caption",
-        hashtags: repurposedVariants[selectedPlatforms[0]]?.hashtags || ["#OmniBrand"],
-        mediaUrl: safeStoreMediaUrl,
-        aiModelUsed: "FLUX_1_PRO",
-        approvalRecord: approvalRecord
-          ? {
-              actorName: approvalRecord.actorName,
-              decision: approvalRecord.decision,
-              notes: approvalRecord.notes,
-              createdAt: approvalRecord.createdAt,
-            }
-          : {
-              actorName: "Elena Rostova",
-              decision: "APPROVED",
-              notes: "Auto-approved at final schedule stage.",
-              createdAt: new Date().toISOString(),
-            },
-        utmUrl: finalUtmUrl,
-        publishJobs: newJobs,
-      });
-
-      // Persist scheduled flight directly into the Supabase database
-      const rawCaption =
-        repurposedVariants[selectedPlatforms[0]]?.caption ||
-        "Campaign announcement flight dispatched through OmniBrand OS.";
-      const rawHashtags = repurposedVariants[selectedPlatforms[0]]?.hashtags || [];
-      const hashtagSuffix = rawHashtags.length > 0 ? `\n\n${rawHashtags.join(" ")}` : "";
-      const publishCaption =
-        rawHashtags.length > 0 && !rawCaption.includes(rawHashtags[0])
-          ? `${rawCaption}${hashtagSuffix}`
-          : rawCaption;
-
-      fetch("/api/campaigns", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          campaignName,
-          name: campaignName,
-          workspaceId: activeWorkspaceId,
-          brandId: activeBrand.id,
-          brandName: activeBrand.name,
-          objective: "AWARENESS",
-          status: scheduleMode === "IMMEDIATE" ? "PUBLISHED" : "SCHEDULED",
-          budget: 5000,
-          spend: 0,
-          startDate: scheduledDate,
-          endDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(),
-          channels: selectedPlatforms,
-          mediaUrl: resolvedMediaUrl || activeVariant?.url,
-          caption: publishCaption,
-          hashtags: rawHashtags,
-        }),
-      }).catch((err) => console.error("Campaign DB persist failed:", err));
-
-      // Dispatch to real publishing pipeline (/api/publish -> MetaAdapter / Ayrshare)
-      const publicMediaUrls = resolvedMediaUrl ? [resolvedMediaUrl] : [];
-
-      try {
-        await fetch("/api/publish", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            idempotencyKey: `idemp_comp_${Date.now()}`,
-            campaignId,
-            channels: selectedPlatforms,
-            caption: publishCaption,
-            mediaUrls: publicMediaUrls,
-            ...(scheduleMode !== "IMMEDIATE" && scheduledDate ? { scheduledAt: new Date(scheduledDate).toISOString() } : {}),
-          }),
-        });
-      } catch (err) {
-        console.error("Publish dispatch failed:", err);
-      }
+        channels: selectedPlatforms,
+        mediaUrl: resolvedMediaUrl || activeVariant?.url,
+        caption: publishCaption,
+        hashtags: rawHashtags,
+      }),
+    }).catch((err) => console.error("Campaign DB persist failed:", err));
 
       if (resolvedMediaUrl || activeVariant?.url) {
         const finalUrl = resolvedMediaUrl || activeVariant!.url;
