@@ -323,7 +323,7 @@ const initialWizardState: Omit<ComposerWizardState, "isOpen"> = {
   utmMedium: "social_organic",
   utmCampaign: "architectural_radiance",
   ctaType: "LINK",
-  ctaUrl: "https://luminacreative.studio/lookbook",
+  ctaUrl: "https://omnibrand-ten.vercel.app",
 };
 
 export const useAppStore = create<AppStore>()(

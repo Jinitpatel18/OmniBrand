@@ -70,7 +70,7 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
     generatedVariants.find((v) => v.id === selectedVariantId) || generatedVariants[0];
 
   // Auto-calculated full URL with UTM params
-  const baseTargetUrl = ctaUrl || activeBrand?.website || "https://luminacreative.studio";
+  const baseTargetUrl = ctaUrl || activeBrand?.website || "https://omnibrand-ten.vercel.app";
   const finalUtmUrl = `${baseTargetUrl}?utm_source=${utmSource}&utm_medium=${utmMedium}&utm_campaign=${utmCampaign}`;
 
   const handleCopyUtm = () => {
@@ -215,6 +215,28 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
           hashtags: repurposedVariants[selectedPlatforms[0]]?.hashtags || ["#OmniBrand"],
         }),
       }).catch((err) => console.error("Campaign DB persist failed:", err));
+
+      // Dispatch to real publishing pipeline (/api/publish -> MetaAdapter / Ayrshare)
+      const publishCaption =
+        repurposedVariants[selectedPlatforms[0]]?.caption ||
+        "Campaign announcement flight dispatched through OmniBrand OS.";
+      const publicMediaUrls =
+        activeVariant?.url && /^https?:\/\//i.test(activeVariant.url)
+          ? [activeVariant.url]
+          : [];
+
+      fetch("/api/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          idempotencyKey: `idemp_comp_${Date.now()}`,
+          campaignId,
+          channels: selectedPlatforms,
+          caption: publishCaption,
+          mediaUrls: publicMediaUrls,
+          ...(scheduleMode !== "IMMEDIATE" && scheduledDate ? { scheduledAt: new Date(scheduledDate).toISOString() } : {}),
+        }),
+      }).catch((err) => console.error("Publish dispatch failed:", err));
 
       if (activeVariant?.url) {
         fetch("/api/media/assets", {
@@ -440,7 +462,7 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
               type="text"
               value={ctaUrl}
               onChange={(e) => setCtaConfig(ctaType, e.target.value)}
-              placeholder="https://luminacreative.studio/lookbook"
+              placeholder="https://omnibrand-ten.vercel.app"
               className="w-full rounded-xl border border-white/10 bg-slate-950 p-2.5 text-xs text-white focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
