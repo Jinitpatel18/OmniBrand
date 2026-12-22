@@ -45,7 +45,40 @@ export async function GET(req: NextRequest) {
       ? new Date(Date.now() + longLived.expiresIn * 1000)
       : null;
 
-    const pages = await listUserPages(userToken);
+    let pages = await listUserPages(userToken);
+    if (pages.length === 0) {
+      // Fallback for Facebook Login for Business: check debug_token granular_scopes
+      // for explicitly granted Page target_ids when /me/accounts returns empty.
+      try {
+        const { appId, appSecret } = getMetaConfig();
+        const dbg = await graphFetch<{ data?: { granular_scopes?: Array<{ scope: string; target_ids?: string[] }> } }>(
+          `/debug_token?input_token=${encodeURIComponent(userToken)}`,
+          { accessToken: `${appId}|${appSecret}` }
+        );
+        const pageIds = new Set<string>();
+        for (const gs of dbg.data?.granular_scopes || []) {
+          if (gs.scope.startsWith("pages_") && Array.isArray(gs.target_ids)) {
+            gs.target_ids.forEach((id) => pageIds.add(id));
+          }
+        }
+        for (const pid of Array.from(pageIds)) {
+          try {
+            const p = await graphFetch<any>(
+              `/${pid}?fields=id,name,access_token,instagram_business_account{id,username}`,
+              { accessToken: userToken }
+            );
+            if (p?.id && p?.access_token) pages.push(p);
+          } catch {
+            /* skip inaccessible page */
+          }
+        }
+        if (pages.length === 0) {
+          console.warn("[META_CALLBACK_NO_PAGES] debug_token granular_scopes:", JSON.stringify(dbg.data?.granular_scopes || []));
+        }
+      } catch (dbgErr: any) {
+        console.warn("[META_CALLBACK_NO_PAGES] debug_token failed:", dbgErr?.message);
+      }
+    }
     if (pages.length === 0) {
       try {
         const perms = await graphFetch<{ data?: any[] }>(`/me/permissions`, { accessToken: userToken });
