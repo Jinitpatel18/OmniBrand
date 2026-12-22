@@ -166,35 +166,38 @@ export function AssetGalleryView({
                         <Square className="h-3.5 w-3.5" />
                       )}
                     </button>
-                    <Badge className="bg-black/60 backdrop-blur-md text-[10px] text-white border-white/10 font-mono">
-                      {asset.aspectRatio.replace("_", " ")}
-                    </Badge>
+                    <span className="px-2 py-0.5 rounded-md bg-slate-950/90 backdrop-blur-md text-[10px] font-semibold text-white border border-white/20 font-mono shadow-sm">
+                      {asset.aspectRatio.replace(/_/g, " ")}
+                    </span>
                   </div>
 
                   <div className="absolute top-2.5 right-2.5 z-10">
-                    <Badge
-                      className={`text-[10px] backdrop-blur-md border ${
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold backdrop-blur-md border shadow-sm ${
                         asset.status === "PUBLISHED"
-                          ? "bg-emerald-950/70 border-emerald-500/30 text-emerald-300"
+                          ? "bg-emerald-950/95 border-emerald-400/50 text-emerald-200"
                           : asset.status === "APPROVED"
-                          ? "bg-cyan-950/70 border-cyan-500/30 text-cyan-300"
-                          : "bg-amber-950/70 border-amber-500/30 text-amber-300"
+                          ? "bg-slate-950/95 border-cyan-400/50 text-cyan-200"
+                          : "bg-slate-950/95 border-amber-400/50 text-amber-200"
                       }`}
                     >
                       {asset.status}
-                    </Badge>
+                    </span>
                   </div>
 
                   {/* Hover Overlay with Quick Actions */}
-                  <div className="absolute inset-0 bg-slate-950/75 opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm flex flex-col justify-between p-3.5 z-20">
-                    <div className="text-right">
-                      <span className="text-[10px] text-slate-300 font-mono bg-black/60 px-2 py-0.5 rounded">
-                        {(asset.fileSize / 1024 / 1024).toFixed(1)} MB
+                  <div className="absolute inset-0 bg-slate-950/90 opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm flex flex-col justify-between p-3.5 z-20">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] text-slate-200 font-semibold uppercase tracking-wider">
+                        {asset.format || "PNG"} Asset
+                      </span>
+                      <span className="text-[10px] text-slate-200 font-mono bg-white/10 px-2 py-0.5 rounded border border-white/10">
+                        {asset.fileSize > 0 ? `${(asset.fileSize / 1024 / 1024).toFixed(2)} MB` : asset.dimensions || "1080×1080"}
                       </span>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <p className="text-[11px] text-slate-200 line-clamp-2 leading-relaxed">
+                    <div className="space-y-2">
+                      <p className="text-xs font-medium text-white line-clamp-3 leading-relaxed">
                         {asset.promptUsed || "Studio editorial master asset"}
                       </p>
 
@@ -205,7 +208,7 @@ export function AssetGalleryView({
                           variant="outline"
                           onClick={() => onPreviewAsset(asset)}
                           title="Preview & Details"
-                          className="h-8 border-white/15 bg-slate-900/80 hover:bg-[var(--brand-primary)] text-white text-[11px] p-0"
+                          className="h-8 border-white/25 bg-white/10 hover:bg-[var(--brand-primary)] text-white text-[11px] p-0"
                         >
                           <Eye className="h-3.5 w-3.5" />
                         </Button>
@@ -214,7 +217,7 @@ export function AssetGalleryView({
                           variant="outline"
                           onClick={() => onDuplicateAsset(asset)}
                           title="Duplicate Variant"
-                          className="h-8 border-white/15 bg-slate-900/80 hover:bg-[var(--brand-primary)] text-white text-[11px] p-0"
+                          className="h-8 border-white/25 bg-white/10 hover:bg-[var(--brand-primary)] text-white text-[11px] p-0"
                         >
                           <Copy className="h-3.5 w-3.5" />
                         </Button>
@@ -223,7 +226,7 @@ export function AssetGalleryView({
                           variant="outline"
                           onClick={() => onAddToCampaign(asset)}
                           title="Add to Campaign"
-                          className="h-8 border-white/15 bg-slate-900/80 hover:bg-[var(--brand-primary)] text-white text-[11px] p-0"
+                          className="h-8 border-white/25 bg-white/10 hover:bg-[var(--brand-primary)] text-white text-[11px] p-0"
                         >
                           <PlusCircle className="h-3.5 w-3.5" />
                         </Button>
@@ -232,7 +235,7 @@ export function AssetGalleryView({
                           variant="outline"
                           onClick={() => setDeleteConfirmId(asset.id)}
                           title="Delete Asset"
-                          className="h-8 border-red-500/30 bg-slate-900/80 hover:bg-red-600 text-red-300 hover:text-white text-[11px] p-0"
+                          className="h-8 border-red-400/40 bg-red-950/60 hover:bg-red-600 text-red-200 hover:text-white text-[11px] p-0"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>

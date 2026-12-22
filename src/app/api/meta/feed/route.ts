@@ -93,12 +93,20 @@ export async function GET(req: NextRequest) {
             let impressions = 0;
             try {
               const ins = await graphFetch<{ data?: Array<{ values?: Array<{ value?: number }> }> }>(
-                `/${p.id}/insights?metric=post_impressions_unique`,
+                `/${p.id}/insights?metric=post_media_view`,
                 { accessToken }
               );
               impressions = Number(ins.data?.[0]?.values?.[0]?.value ?? 0);
             } catch {
-              // read_insights not granted or post too recent
+              try {
+                const ins2 = await graphFetch<{ data?: Array<{ values?: Array<{ value?: number }> }> }>(
+                  `/${p.id}/insights?metric=post_impressions_unique`,
+                  { accessToken }
+                );
+                impressions = Number(ins2.data?.[0]?.values?.[0]?.value ?? 0);
+              } catch {
+                // read_insights not granted or post too recent
+              }
             }
             posts.push({
               id: `meta-fb-${p.id}`,
