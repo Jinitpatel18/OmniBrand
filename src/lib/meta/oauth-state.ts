@@ -59,6 +59,7 @@ export const META_OAUTH_SCOPES = [
   "pages_read_engagement",
   "pages_read_user_content",
   "pages_manage_posts",
+  "read_insights",
   "instagram_basic",
   "instagram_content_publish",
 ] as const;

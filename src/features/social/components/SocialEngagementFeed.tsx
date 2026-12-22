@@ -56,33 +56,43 @@ export function SocialEngagementFeed() {
       return { count: 0, errors: data?.errors || [data?.error || "Invalid feed response"] };
     }
 
-    const mapped: PublishJobItem[] = data.posts.map((p: any) => ({
-      id: p.id,
-      workspaceId: activeWorkspaceId,
-      campaignId: p.id,
-      campaignName: p.pageName || `${p.platform} Live Post`,
-      brandName: p.pageName || activeBrand?.name || "OmniBrand",
-      brandColor: p.platform === "INSTAGRAM" ? "#E1306C" : "#1877F2",
-      platform: p.platform as Platform,
-      idempotencyKey: p.id,
-      status: "PUBLISHED",
-      scheduledAt: p.publishedAt,
-      publishedAt: p.publishedAt,
-      retryCount: 0,
-      mediaUrl: p.mediaUrl || "",
-      caption: p.caption || "",
-      metrics: {
-        views: 0,
-        likes: p.likes || 0,
-        comments: p.comments || 0,
-        shares: p.shares || 0,
-        clicks: 0,
-        engagementRate: 0,
-        postUrl: p.postUrl,
-      },
-    }));
+    const mapped: PublishJobItem[] = data.posts.map((p: any) => {
+      const likes = Number(p.likes || 0);
+      const comments = Number(p.comments || 0);
+      const shares = Number(p.shares || 0);
+      const views = Number(p.impressions || 0);
+      const engagementRate = views > 0 ? Number((((likes + comments + shares) / views) * 100).toFixed(1)) : 0;
+      return {
+        id: p.id,
+        workspaceId: activeWorkspaceId,
+        campaignId: p.id,
+        campaignName: p.pageName || `${p.platform} Live Post`,
+        brandName: p.pageName || activeBrand?.name || "OmniBrand",
+        brandColor: p.platform === "INSTAGRAM" ? "#E1306C" : "#1877F2",
+        platform: p.platform as Platform,
+        idempotencyKey: p.id,
+        status: "PUBLISHED",
+        scheduledAt: p.publishedAt,
+        publishedAt: p.publishedAt,
+        retryCount: 0,
+        mediaUrl: p.mediaUrl || "",
+        caption: p.caption || "",
+        metrics: {
+          views,
+          likes,
+          comments,
+          shares,
+          clicks: 0,
+          engagementRate,
+          postUrl: p.postUrl,
+        },
+      };
+    });
 
     setLiveMetaJobs(mapped);
+    if (mapped.length === 0 && Array.isArray(data.errors) && data.errors.length > 0) {
+      setRefreshToast(`⚠ ${data.errors[0]}`);
+    }
     return { count: mapped.length, errors: data.errors as string[] | undefined };
   }, [activeWorkspaceId, activeBrand?.name]);
 
@@ -92,18 +102,22 @@ export function SocialEngagementFeed() {
       .finally(() => setIsInitialLoading(false));
   }, [fetchLiveMetaFeed]);
 
-  // Collect all published jobs across live Meta feed, campaigns, and store (with sample fallback if empty)
+  // Collect all published jobs across live Meta feed, campaigns, and store (deduplicated)
   const allPublishedJobs: PublishJobItem[] = React.useMemo(() => {
     const list: PublishJobItem[] = [];
     const seen = new Set<string>();
+    const seenUrls = new Set<string>();
+
+    const pushUnique = (job: PublishJobItem) => {
+      const urlKey = job.metrics?.postUrl && /^https?:\/\//i.test(job.metrics.postUrl) ? job.metrics.postUrl : "";
+      if (seen.has(job.id) || (urlKey && seenUrls.has(urlKey))) return;
+      seen.add(job.id);
+      if (urlKey) seenUrls.add(urlKey);
+      list.push(job);
+    };
 
     // 1. Real live posts from connected Meta accounts (Facebook Pages / Instagram)
-    liveMetaJobs.forEach((job) => {
-      if (!seen.has(job.id)) {
-        seen.add(job.id);
-        list.push(job);
-      }
-    });
+    liveMetaJobs.forEach(pushUnique);
 
     // 2. From campaigns (skip local placeholder FACEBOOK/INSTAGRAM jobs if live Meta feed already loaded)
     const hasLiveMeta = liveMetaJobs.length > 0;
@@ -112,10 +126,7 @@ export function SocialEngagementFeed() {
         if (hasLiveMeta && (job.platform === "FACEBOOK" || job.platform === "INSTAGRAM")) {
           return;
         }
-        if (!seen.has(job.id)) {
-          seen.add(job.id);
-          list.push(job);
-        }
+        pushUnique(job);
       });
     });
 
@@ -124,10 +135,7 @@ export function SocialEngagementFeed() {
       if (hasLiveMeta && (job.platform === "FACEBOOK" || job.platform === "INSTAGRAM")) {
         return;
       }
-      if (!seen.has(job.id)) {
-        seen.add(job.id);
-        list.push(job);
-      }
+      pushUnique(job);
     });
 
     return list;

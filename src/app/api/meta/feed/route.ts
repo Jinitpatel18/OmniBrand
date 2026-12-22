@@ -20,6 +20,7 @@ export interface LiveMetaFeedItem {
   likes: number;
   comments: number;
   shares: number;
+  impressions: number;
 }
 
 /**
@@ -89,6 +90,16 @@ export async function GET(req: NextRequest) {
           }
 
           for (const p of data.data || []) {
+            let impressions = 0;
+            try {
+              const ins = await graphFetch<{ data?: Array<{ values?: Array<{ value?: number }> }> }>(
+                `/${p.id}/insights?metric=post_impressions_unique`,
+                { accessToken }
+              );
+              impressions = Number(ins.data?.[0]?.values?.[0]?.value ?? 0);
+            } catch {
+              // read_insights not granted or post too recent
+            }
             posts.push({
               id: `meta-fb-${p.id}`,
               platform: "FACEBOOK",
@@ -100,6 +111,7 @@ export async function GET(req: NextRequest) {
               likes: Number(p.reactions?.summary?.total_count ?? p.likes?.summary?.total_count ?? 0),
               comments: commentCounts[p.id] ?? 0,
               shares: Number(p.shares?.count ?? 0),
+              impressions,
             });
           }
         } catch (err: any) {
@@ -113,6 +125,24 @@ export async function GET(req: NextRequest) {
             { accessToken }
           );
           for (const m of data.data || []) {
+            let impressions = 0;
+            try {
+              const ins = await graphFetch<{ data?: Array<{ values?: Array<{ value?: number }> }> }>(
+                `/${m.id}/insights?metric=views,reach`,
+                { accessToken }
+              );
+              impressions = Number(ins.data?.[0]?.values?.[0]?.value ?? ins.data?.[1]?.values?.[0]?.value ?? 0);
+            } catch {
+              try {
+                const ins2 = await graphFetch<{ data?: Array<{ values?: Array<{ value?: number }> }> }>(
+                  `/${m.id}/insights?metric=impressions,reach`,
+                  { accessToken }
+                );
+                impressions = Number(ins2.data?.[0]?.values?.[0]?.value ?? ins2.data?.[1]?.values?.[0]?.value ?? 0);
+              } catch {
+                // insights unavailable for this media
+              }
+            }
             posts.push({
               id: `meta-ig-${m.id}`,
               platform: "INSTAGRAM",
@@ -124,6 +154,7 @@ export async function GET(req: NextRequest) {
               likes: Number(m.like_count ?? 0),
               comments: Number(m.comments_count ?? 0),
               shares: 0,
+              impressions,
             });
           }
         } catch (err: any) {
