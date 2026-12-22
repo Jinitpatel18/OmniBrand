@@ -173,9 +173,10 @@ export default function SocialHubPage() {
   const handleConnectSinglePlatform = (connector: typeof PLATFORM_CONNECTORS[0]) => {
     if (connector.platform === "FACEBOOK" || connector.platform === "INSTAGRAM") {
       setConnectingPlatform(connector.platform);
+      const isUuidWs = Boolean(activeWorkspaceId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeWorkspaceId));
       const qs = new URLSearchParams({
         platform: connector.platform,
-        ...(activeWorkspaceId ? { workspaceId: activeWorkspaceId } : {}),
+        ...(isUuidWs && activeWorkspaceId ? { workspaceId: activeWorkspaceId } : {}),
       });
       window.location.href = `/api/meta/connect?${qs.toString()}`;
       return;

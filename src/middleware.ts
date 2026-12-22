@@ -84,6 +84,15 @@ export async function middleware(req: NextRequest) {
     );
   }
 
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  // If the client sent a stale non-UUID mock workspaceId (e.g. "ws-7911" from
+  // cached localStorage) while authenticated to a real UUID workspace, fall back
+  // to the verified session workspace instead of failing with 403.
+  if (session.workspaceId && UUID_RE.test(session.workspaceId) && targetWorkspaceId && !UUID_RE.test(targetWorkspaceId)) {
+    targetWorkspaceId = session.workspaceId;
+  }
+
   // Prevent cross-tenant impersonation: session workspace must match target workspace
   if (session.workspaceId && targetWorkspaceId !== session.workspaceId) {
     return NextResponse.json(

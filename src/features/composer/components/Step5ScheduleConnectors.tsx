@@ -156,6 +156,13 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
       // Fallback gracefully
     }
 
+    const nowIso = new Date().toISOString();
+    const effectiveScheduledAt = scheduleMode === "IMMEDIATE" ? nowIso : scheduledDate;
+    const safeStoreMediaUrl =
+      resolvedMediaUrl ||
+      (activeVariant?.url && !activeVariant.url.startsWith("data:") ? activeVariant.url : "") ||
+      "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1080&auto=format&fit=crop&q=80";
+
     const campaignId = `cmp-${Date.now()}`;
     const newJobs = selectedPlatforms.map((platform) => ({
       id: `job-${Date.now()}-${platform.toLowerCase()}`,
@@ -166,13 +173,11 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
       brandColor: activeBrand.brandKit?.primaryColor || "#3B82F6",
       platform,
       idempotencyKey: `idemp_${Date.now()}_${platform.toLowerCase()}`,
-      status: "SCHEDULED" as const,
-      scheduledAt: perChannelSchedule[platform] || scheduledDate,
+      status: (scheduleMode === "IMMEDIATE" ? "PUBLISHED" : "SCHEDULED") as "PUBLISHED" | "SCHEDULED",
+      scheduledAt: scheduleMode === "IMMEDIATE" ? nowIso : perChannelSchedule[platform] || effectiveScheduledAt,
+      ...(scheduleMode === "IMMEDIATE" ? { publishedAt: nowIso } : {}),
       retryCount: 0,
-      mediaUrl:
-        resolvedMediaUrl ||
-        activeVariant?.url ||
-        "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1080&auto=format&fit=crop&q=80",
+      mediaUrl: safeStoreMediaUrl,
       caption:
         repurposedVariants[platform]?.caption ||
           "Campaign announcement flight dispatched through OmniBrand OS.",
@@ -218,18 +223,18 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
           consentGated: false,
           deliveryRate: 100,
         })),
-        status: "SCHEDULED",
-        startDate: scheduledDate,
+        status: scheduleMode === "IMMEDIATE" ? "PUBLISHED" : "SCHEDULED",
+        startDate: effectiveScheduledAt,
         endDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(),
         channels: selectedPlatforms.map((p) => ({
           platform: p,
           aspectRatio: platformAspectRatios[p] || "SQUARE_1_1",
-          scheduledAt: perChannelSchedule[p] || scheduledDate,
-          status: "SCHEDULED",
+          scheduledAt: scheduleMode === "IMMEDIATE" ? nowIso : perChannelSchedule[p] || effectiveScheduledAt,
+          status: scheduleMode === "IMMEDIATE" ? "PUBLISHED" : "SCHEDULED",
         })),
         caption: repurposedVariants[selectedPlatforms[0]]?.caption || "Flight caption",
         hashtags: repurposedVariants[selectedPlatforms[0]]?.hashtags || ["#OmniBrand"],
-        mediaUrl: activeVariant?.url || "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1080&auto=format&fit=crop&q=80",
+        mediaUrl: safeStoreMediaUrl,
         aiModelUsed: "FLUX_1_PRO",
         approvalRecord: approvalRecord
           ? {
@@ -284,18 +289,22 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
       // Dispatch to real publishing pipeline (/api/publish -> MetaAdapter / Ayrshare)
       const publicMediaUrls = resolvedMediaUrl ? [resolvedMediaUrl] : [];
 
-      fetch("/api/publish", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          idempotencyKey: `idemp_comp_${Date.now()}`,
-          campaignId,
-          channels: selectedPlatforms,
-          caption: publishCaption,
-          mediaUrls: publicMediaUrls,
-          ...(scheduleMode !== "IMMEDIATE" && scheduledDate ? { scheduledAt: new Date(scheduledDate).toISOString() } : {}),
-        }),
-      }).catch((err) => console.error("Publish dispatch failed:", err));
+      try {
+        await fetch("/api/publish", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            idempotencyKey: `idemp_comp_${Date.now()}`,
+            campaignId,
+            channels: selectedPlatforms,
+            caption: publishCaption,
+            mediaUrls: publicMediaUrls,
+            ...(scheduleMode !== "IMMEDIATE" && scheduledDate ? { scheduledAt: new Date(scheduledDate).toISOString() } : {}),
+          }),
+        });
+      } catch (err) {
+        console.error("Publish dispatch failed:", err);
+      }
 
       if (resolvedMediaUrl || activeVariant?.url) {
         const finalUrl = resolvedMediaUrl || activeVariant!.url;

@@ -1,5 +1,33 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { persist, createJSONStorage, StateStorage } from "zustand/middleware";
+
+const safeLocalStorage: StateStorage = {
+  getItem: (name) => {
+    try {
+      return typeof window !== "undefined" ? window.localStorage.getItem(name) : null;
+    } catch {
+      return null;
+    }
+  },
+  setItem: (name, value) => {
+    try {
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(name, value);
+      }
+    } catch (err) {
+      console.warn("[OmniBrand] localStorage quota exceeded; skipping persist:", err);
+    }
+  },
+  removeItem: (name) => {
+    try {
+      if (typeof window !== "undefined") {
+        window.localStorage.removeItem(name);
+      }
+    } catch {
+      // ignore
+    }
+  },
+};
 import {
   Organization,
   Workspace,
@@ -316,7 +344,7 @@ const initialWizardState: Omit<ComposerWizardState, "isOpen"> = {
   isRegenerating: false,
   complianceAcknowledged: false,
   scheduleMode: "SCHEDULED",
-  scheduledDate: "2026-11-15T10:00",
+  scheduledDate: new Date().toISOString().slice(0, 16),
   timezone: "UTC",
   perChannelSchedule: {},
   utmSource: "omnichannel",
@@ -1228,6 +1256,7 @@ export const useAppStore = create<AppStore>()(
     }),
     {
       name: "omnibrand-storage",
+      storage: createJSONStorage(() => safeLocalStorage),
       partialize: (state) => ({
         theme: state.theme,
         isAuthenticated: state.isAuthenticated,
@@ -1238,7 +1267,14 @@ export const useAppStore = create<AppStore>()(
         activeWorkspaceId: state.activeWorkspaceId,
         brands: state.brands,
         activeBrandId: state.activeBrandId,
-        campaigns: state.campaigns,
+        campaigns: state.campaigns.slice(0, 20).map((c) => ({
+          ...c,
+          mediaUrl: c.mediaUrl?.startsWith("data:") ? "" : c.mediaUrl,
+          publishJobs: c.publishJobs?.map((j) => ({
+            ...j,
+            mediaUrl: j.mediaUrl?.startsWith("data:") ? "" : j.mediaUrl,
+          })),
+        })),
         sidebarCollapsed: state.sidebarCollapsed,
       }),
     }
