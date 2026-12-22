@@ -420,7 +420,7 @@ export const useAppStore = create<AppStore>()(
           isAuthenticated: true,
           currentUser: user,
           hasCompletedOnboarding: hasBrands,
-          onboardingOpen: !hasBrands,
+          onboardingOpen: false,
         });
       },
 
@@ -685,25 +685,60 @@ export const useAppStore = create<AppStore>()(
 
       fetchTenancyData: async () => {
         try {
-          const res = await fetch("/api/tenancy");
-          const data = await res.json();
-          if (data) {
-            if (data.organization?.name) {
-              set({ organization: data.organization });
+          const [tenancyRes, brandsRes, campaignsRes] = await Promise.all([
+            fetch("/api/tenancy").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+            fetch("/api/brands").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+            fetch("/api/campaigns").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          ]);
+
+          const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+          if (tenancyRes) {
+            if (tenancyRes.organization?.name) {
+              set({ organization: tenancyRes.organization });
             }
-            if (data.workspaces && data.workspaces.length > 0) {
+            if (Array.isArray(tenancyRes.workspaces) && tenancyRes.workspaces.length > 0) {
               set((state) => ({
-                workspaces: data.workspaces,
-                activeWorkspaceId: state.activeWorkspaceId || data.workspaces[0].id,
+                workspaces: tenancyRes.workspaces,
+                activeWorkspaceId:
+                  state.activeWorkspaceId && uuidRe.test(state.activeWorkspaceId)
+                    ? state.activeWorkspaceId
+                    : tenancyRes.workspaces[0].id,
               }));
             }
-            if (data.brands && data.brands.length > 0) {
-              set((state) => ({
-                brands: data.brands,
-                activeBrandId: state.activeBrandId || data.brands[0].id,
-                selectedBrandId: state.selectedBrandId || data.brands[0].id,
-              }));
-            }
+          }
+
+          const dbBrands =
+            (Array.isArray(brandsRes?.brands) && brandsRes.brands.length > 0
+              ? brandsRes.brands
+              : null) ||
+            (Array.isArray(tenancyRes?.brands) && tenancyRes.brands.length > 0
+              ? tenancyRes.brands
+              : null);
+
+          if (dbBrands) {
+            set((state) => ({
+              brands: dbBrands,
+              activeBrandId:
+                state.activeBrandId && dbBrands.some((b: any) => b.id === state.activeBrandId)
+                  ? state.activeBrandId
+                  : dbBrands[0].id,
+              selectedBrandId:
+                state.selectedBrandId && dbBrands.some((b: any) => b.id === state.selectedBrandId)
+                  ? state.selectedBrandId
+                  : dbBrands[0].id,
+              hasCompletedOnboarding: true,
+              onboardingOpen: false,
+            }));
+          } else if (tenancyRes || brandsRes) {
+            set((state) => ({
+              hasCompletedOnboarding: state.brands.length > 0,
+              onboardingOpen: state.brands.length === 0,
+            }));
+          }
+
+          if (Array.isArray(campaignsRes?.campaigns) && campaignsRes.campaigns.length > 0) {
+            set({ campaigns: campaignsRes.campaigns });
           }
         } catch (err) {
           console.warn("fetchTenancyData error:", err);

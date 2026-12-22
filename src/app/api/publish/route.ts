@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/db/prisma-tenant";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
   checkOrRegisterIdempotencyKey,
   updateIdempotencyRecord,
@@ -133,8 +133,26 @@ export async function POST(req: NextRequest) {
         );
       }
       try {
-        const row = await prisma.publishJob.create({
-          data: {
+        const supabaseAdmin = createAdminClient();
+        const { data: existing } = await supabaseAdmin
+          .from("publish_jobs")
+          .select("id")
+          .eq("workspace_id", context.workspaceId)
+          .eq("idempotency_key", idempotencyKey)
+          .maybeSingle();
+
+        if (existing) {
+          return NextResponse.json({
+            success: true,
+            isDuplicate: true,
+            status: "SCHEDULED",
+            message: `Idempotency key '${idempotencyKey}' already scheduled for this workspace.`,
+          });
+        }
+
+        const { data: row, error: insErr } = await supabaseAdmin
+          .from("publish_jobs")
+          .insert({
             workspace_id: context.workspaceId,
             campaign_id: UUID_RE.test(campaignId) ? campaignId : null,
             idempotency_key: idempotencyKey,
@@ -145,9 +163,14 @@ export async function POST(req: NextRequest) {
             channel_results: [],
             attempts: 0,
             max_attempts: 5,
-            scheduled_at: scheduledWhen,
-          },
-        });
+            scheduled_at: scheduledWhen?.toISOString() || new Date().toISOString(),
+          })
+          .select("id")
+          .single();
+
+        if (insErr || !row) {
+          throw new Error(insErr?.message || "Failed to insert scheduled publish_job");
+        }
         updateIdempotencyRecord(idempotencyKey, context.workspaceId, { status: "SCHEDULED", resultPayload: { jobId: row.id } });
         await writeAuditLog({
           workspaceId: context.workspaceId,
@@ -163,14 +186,6 @@ export async function POST(req: NextRequest) {
           { status: 202 }
         );
       } catch (dbErr: any) {
-        if (dbErr?.code === "P2002") {
-          return NextResponse.json({
-            success: true,
-            isDuplicate: true,
-            status: "SCHEDULED",
-            message: `Idempotency key '${idempotencyKey}' already scheduled for this workspace.`,
-          });
-        }
         throw dbErr;
       }
     }
@@ -188,8 +203,26 @@ export async function POST(req: NextRequest) {
     let dbJobId: string | null = null;
     if (isUuidWorkspace) {
       try {
-        const row = await prisma.publishJob.create({
-          data: {
+        const supabaseAdmin = createAdminClient();
+        const { data: existing } = await supabaseAdmin
+          .from("publish_jobs")
+          .select("id")
+          .eq("workspace_id", context.workspaceId)
+          .eq("idempotency_key", idempotencyKey)
+          .maybeSingle();
+
+        if (existing) {
+          return NextResponse.json({
+            success: true,
+            isDuplicate: true,
+            status: "PROCESSING",
+            message: `Idempotency key '${idempotencyKey}' already exists for this workspace.`,
+          });
+        }
+
+        const { data: row, error: insErr } = await supabaseAdmin
+          .from("publish_jobs")
+          .insert({
             workspace_id: context.workspaceId,
             campaign_id: UUID_RE.test(campaignId) ? campaignId : null,
             idempotency_key: idempotencyKey,
@@ -200,18 +233,11 @@ export async function POST(req: NextRequest) {
             channel_results: [],
             attempts: 0,
             max_attempts: 5,
-          },
-        });
-        dbJobId = row.id;
+          })
+          .select("id")
+          .single();
+        if (!insErr && row) dbJobId = row.id;
       } catch (dbErr: any) {
-        if (dbErr?.code === "P2002") {
-          return NextResponse.json({
-            success: true,
-            isDuplicate: true,
-            status: "PROCESSING",
-            message: `Idempotency key '${idempotencyKey}' already exists for this workspace.`,
-          });
-        }
         console.warn("[PUBLISH_JOB_DB_CREATE_WARN]", dbErr);
       }
     }
@@ -232,18 +258,19 @@ export async function POST(req: NextRequest) {
     // 7b. Update the durable publish_jobs row with the outcome
     if (dbJobId) {
       try {
-        await prisma.publishJob.update({
-          where: { id: dbJobId },
-          data: {
+        const supabaseAdmin = createAdminClient();
+        await supabaseAdmin
+          .from("publish_jobs")
+          .update({
             overall_status: result.overallStatus,
-            channel_results: result.channelResults as any,
+            channel_results: result.channelResults,
             attempts: job.attempts,
             max_attempts: job.maxAttempts,
             error_message:
               result.channelResults.map((r) => r.errorMessage).filter(Boolean).join("; ") || null,
-            updated_at: new Date(),
-          },
-        });
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", dbJobId);
       } catch (dbErr) {
         console.warn("[PUBLISH_JOB_DB_PERSIST_WARN]", dbErr);
       }

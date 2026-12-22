@@ -62,6 +62,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             name: data.user.name,
           });
           useAppStore.getState().fetchTenancyData();
+          // Process any due scheduled publish_jobs when app is open
+          fetch("/api/cron/publish").catch(() => undefined);
         }
       })
       .catch(() => {});
