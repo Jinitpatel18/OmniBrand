@@ -4,6 +4,7 @@ import { verifyMetaOAuthState, META_OAUTH_SCOPES } from "@/lib/meta/oauth-state"
 import {
   exchangeCodeForToken,
   exchangeForLongLivedToken,
+  graphFetch,
   listUserPages,
   MetaApiError,
 } from "@/lib/meta/graph-client";
@@ -46,6 +47,12 @@ export async function GET(req: NextRequest) {
 
     const pages = await listUserPages(userToken);
     if (pages.length === 0) {
+      try {
+        const perms = await graphFetch<{ data?: any[] }>(`/me/permissions`, { accessToken: userToken });
+        console.warn("[META_CALLBACK_NO_PAGES] granted permissions:", JSON.stringify(perms.data || []));
+      } catch {
+        /* ignore */
+      }
       return fail("no_facebook_pages_found");
     }
 
