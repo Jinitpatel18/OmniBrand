@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useAppStore } from "@/store";
 import { Platform } from "@/types";
 import { PublishJobItem, MOCK_CAMPAIGNS } from "@/lib/mock-data/campaigns";
@@ -35,21 +35,75 @@ const PLATFORM_COLORS: Record<string, string> = {
 };
 
 export function SocialEngagementFeed() {
-  const { campaigns, publishJobs: storeJobs, brands, activeBrandId, setCreateModalOpen } = useAppStore();
+  const { campaigns, publishJobs: storeJobs, brands, activeBrandId, activeWorkspaceId, setCreateModalOpen } = useAppStore();
   const activeBrand = brands.find((b) => b.id === activeBrandId) || brands[0];
 
   const [platformFilter, setPlatformFilter] = useState<string>("ALL");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshToast, setRefreshToast] = useState<string | null>(null);
+  const [liveMetaJobs, setLiveMetaJobs] = useState<PublishJobItem[]>([]);
 
-  // Collect all published jobs across campaigns and store (with sample fallback if empty)
+  const fetchLiveMetaFeed = useCallback(async () => {
+    if (!activeWorkspaceId) return { count: 0 };
+    const res = await fetch(`/api/meta/feed?workspaceId=${encodeURIComponent(activeWorkspaceId)}`);
+    if (!res.ok) return { count: 0 };
+    const data = await res.json().catch(() => ({}));
+    if (!data?.success || !Array.isArray(data.posts)) return { count: 0 };
+
+    const mapped: PublishJobItem[] = data.posts.map((p: any) => ({
+      id: p.id,
+      workspaceId: activeWorkspaceId,
+      campaignId: p.id,
+      campaignName: p.pageName || `${p.platform} Live Post`,
+      brandName: p.pageName || activeBrand?.name || "OmniBrand",
+      brandColor: p.platform === "INSTAGRAM" ? "#E1306C" : "#1877F2",
+      platform: p.platform as Platform,
+      idempotencyKey: p.id,
+      status: "PUBLISHED",
+      scheduledAt: p.publishedAt,
+      publishedAt: p.publishedAt,
+      retryCount: 0,
+      mediaUrl: p.mediaUrl || "",
+      caption: p.caption || "",
+      metrics: {
+        views: 0,
+        likes: p.likes || 0,
+        comments: p.comments || 0,
+        shares: p.shares || 0,
+        clicks: 0,
+        engagementRate: 0,
+        postUrl: p.postUrl,
+      },
+    }));
+
+    setLiveMetaJobs(mapped);
+    return { count: mapped.length };
+  }, [activeWorkspaceId, activeBrand?.name]);
+
+  useEffect(() => {
+    fetchLiveMetaFeed().catch(() => undefined);
+  }, [fetchLiveMetaFeed]);
+
+  // Collect all published jobs across live Meta feed, campaigns, and store (with sample fallback if empty)
   const allPublishedJobs: PublishJobItem[] = React.useMemo(() => {
     const list: PublishJobItem[] = [];
     const seen = new Set<string>();
 
-    // From campaigns
+    // 1. Real live posts from connected Meta accounts (Facebook Pages / Instagram)
+    liveMetaJobs.forEach((job) => {
+      if (!seen.has(job.id)) {
+        seen.add(job.id);
+        list.push(job);
+      }
+    });
+
+    // 2. From campaigns (skip local placeholder FACEBOOK/INSTAGRAM jobs if live Meta feed already loaded)
+    const hasLiveMeta = liveMetaJobs.length > 0;
     campaigns.forEach((c) => {
       c.publishJobs?.forEach((job) => {
+        if (hasLiveMeta && (job.platform === "FACEBOOK" || job.platform === "INSTAGRAM") && job.metrics?.postUrl?.includes("/post/")) {
+          return;
+        }
         if (!seen.has(job.id)) {
           seen.add(job.id);
           list.push(job);
@@ -57,8 +111,11 @@ export function SocialEngagementFeed() {
       });
     });
 
-    // From store publishJobs
+    // 3. From store publishJobs
     storeJobs.forEach((job) => {
+      if (hasLiveMeta && (job.platform === "FACEBOOK" || job.platform === "INSTAGRAM") && job.metrics?.postUrl?.includes("/post/")) {
+        return;
+      }
       if (!seen.has(job.id)) {
         seen.add(job.id);
         list.push(job);
@@ -81,7 +138,7 @@ export function SocialEngagementFeed() {
     }
 
     return list;
-  }, [campaigns, storeJobs, activeBrand]);
+  }, [liveMetaJobs, campaigns, storeJobs, activeBrand]);
 
   // Telemetry Aggregates
   const totalLikes = allPublishedJobs.reduce((sum, j) => sum + (j.metrics?.likes || 0), 0);
@@ -100,10 +157,12 @@ export function SocialEngagementFeed() {
   const handleSyncMetrics = async () => {
     setIsRefreshing(true);
     try {
-      const res = await fetch("/api/campaigns");
-      const data = await res.json().catch(() => ({}));
-      const count = Array.isArray(data?.campaigns) ? data.campaigns.length : allPublishedJobs.length;
-      setRefreshToast(`✓ Synced ${count} campaign flights & live telemetry from database.`);
+      const [metaRes, cmpRes] = await Promise.all([
+        fetchLiveMetaFeed(),
+        fetch("/api/campaigns").then((r) => r.json()).catch(() => ({})),
+      ]);
+      const cmpCount = Array.isArray(cmpRes?.campaigns) ? cmpRes.campaigns.length : 0;
+      setRefreshToast(`✓ Synced ${metaRes.count} live Meta posts (likes, comments, shares & permalinks) and ${cmpCount} campaigns.`);
       setTimeout(() => setRefreshToast(null), 4000);
     } catch {
       setRefreshToast("⚠ Unable to reach telemetry API. Showing cached metrics.");
@@ -180,7 +239,7 @@ export function SocialEngagementFeed() {
       {/* Action Header & Channel Filter */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {["ALL", "INSTAGRAM", "LINKEDIN", "X", "YOUTUBE", "TIKTOK"].map((p) => (
+          {["ALL", "FACEBOOK", "INSTAGRAM", "LINKEDIN", "X", "YOUTUBE", "TIKTOK"].map((p) => (
             <button
               key={p}
               onClick={() => setPlatformFilter(p)}
@@ -253,11 +312,18 @@ export function SocialEngagementFeed() {
               >
                 {/* Visual Media Header */}
                 <div className="relative aspect-video w-full bg-slate-950 overflow-hidden">
-                  <img
-                    src={job.mediaUrl}
-                    alt={job.caption}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
+                  {job.mediaUrl ? (
+                    <img
+                      src={job.mediaUrl}
+                      alt={job.caption}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 text-slate-400">
+                      <ImageIcon className="h-8 w-8 mb-1 opacity-50" />
+                      <span className="text-[10px] font-mono uppercase tracking-wider opacity-60">Text / Link Post</span>
+                    </div>
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-black/30 pointer-events-none" />
 
                   {/* Platform & Status Badges */}

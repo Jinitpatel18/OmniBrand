@@ -30,7 +30,7 @@ function graphBase(): string {
   return `https://graph.facebook.com/${getMetaConfig().graphVersion}`;
 }
 
-async function graphFetch<T = any>(
+export async function graphFetch<T = any>(
   path: string,
   options: { method?: string; accessToken?: string; body?: Record<string, unknown> } = {}
 ): Promise<T> {

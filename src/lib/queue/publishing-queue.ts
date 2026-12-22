@@ -40,6 +40,7 @@ export interface ChannelPublishResult {
   channel: string;
   status: "PUBLISHED" | "FAILED";
   postId?: string;
+  externalUrl?: string;
   errorCode?: GranularErrorCode;
   errorMessage?: string;
   publishedAt?: string;
@@ -152,6 +153,7 @@ class DistributedJobQueue {
                 channel,
                 status: "PUBLISHED",
                 postId: pubRes.postId || `pub-${channel.toLowerCase()}-${Date.now()}`,
+                externalUrl: pubRes.externalUrl,
                 publishedAt: pubRes.publishedAt || new Date().toISOString(),
               });
             } else {
