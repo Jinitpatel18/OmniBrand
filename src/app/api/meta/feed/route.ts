@@ -61,18 +61,33 @@ export async function GET(req: NextRequest) {
         try {
           let data: { data?: any[] };
           try {
+            // reactions.summary(true) & shares only require pages_read_engagement
             data = await graphFetch<{ data?: any[] }>(
-              `/${pageId}/posts?fields=id,message,permalink_url,full_picture,created_time,reactions.summary(true),comments.summary(true),shares&limit=15`,
+              `/${pageId}/posts?fields=id,message,permalink_url,full_picture,created_time,reactions.summary(true),shares&limit=15`,
               { accessToken }
             );
           } catch (engErr: any) {
             errors.push(`Facebook engagement fields fallback: ${engErr?.message || "restricted"}`);
-            // Fallback to basic fields if engagement summary fields are restricted
             data = await graphFetch<{ data?: any[] }>(
               `/${pageId}/posts?fields=id,message,permalink_url,full_picture,created_time&limit=15`,
               { accessToken }
             );
           }
+
+          // Optional: fetch comment counts if pages_read_user_content is granted
+          const commentCounts: Record<string, number> = {};
+          try {
+            const cData = await graphFetch<{ data?: any[] }>(
+              `/${pageId}/posts?fields=id,comments.summary(true)&limit=15`,
+              { accessToken }
+            );
+            for (const c of cData.data || []) {
+              commentCounts[c.id] = Number(c.comments?.summary?.total_count ?? 0);
+            }
+          } catch {
+            // pages_read_user_content not yet granted — reactions & shares still work
+          }
+
           for (const p of data.data || []) {
             posts.push({
               id: `meta-fb-${p.id}`,
@@ -83,7 +98,7 @@ export async function GET(req: NextRequest) {
               publishedAt: p.created_time || new Date().toISOString(),
               postUrl: p.permalink_url || `https://www.facebook.com/${p.id}`,
               likes: Number(p.reactions?.summary?.total_count ?? p.likes?.summary?.total_count ?? 0),
-              comments: Number(p.comments?.summary?.total_count ?? 0),
+              comments: commentCounts[p.id] ?? 0,
               shares: Number(p.shares?.count ?? 0),
             });
           }
