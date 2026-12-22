@@ -256,24 +256,27 @@ export function CampaignListView({
                 </td>
                 <td className="p-3.5">
                   <div className="flex items-center gap-1 flex-wrap">
-                    {camp.channels?.map((ch) => (
-                      <span
-                        key={ch.platform}
-                        className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 font-mono text-slate-300"
-                      >
-                        {ch.platform.substring(0, 2)}
-                      </span>
-                    ))}
+                    {camp.channels?.map((ch: any, idx: number) => {
+                      const platformCode = typeof ch === "string" ? ch : ch?.platform || "CH";
+                      return (
+                        <span
+                          key={`${platformCode}-${idx}`}
+                          className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 font-mono text-slate-300"
+                        >
+                          {platformCode.substring(0, 2)}
+                        </span>
+                      );
+                    })}
                   </div>
                 </td>
                 <td className="p-3.5 font-mono font-semibold text-white">
-                  ${camp.budget.toLocaleString()}
+                  ${Number(camp.budget ?? 0).toLocaleString()}
                 </td>
                 <td className="p-3.5 font-mono text-slate-400">
-                  ${camp.spendToDate.toLocaleString()}
+                  ${Number(camp.spendToDate ?? 0).toLocaleString()}
                 </td>
                 <td className="p-3.5 font-mono font-bold text-emerald-400">
-                  {camp.leadsCount}
+                  {camp.leadsCount ?? 0}
                 </td>
                 <td className="p-3.5">
                   <Badge
@@ -288,11 +291,11 @@ export function CampaignListView({
                     }
                     size="sm"
                   >
-                    {camp.status}
+                    {camp.status || "SCHEDULED"}
                   </Badge>
                 </td>
                 <td className="p-3.5 text-[11px] font-mono text-slate-400 whitespace-nowrap">
-                  {formatDate(camp.startDate)}
+                  {formatDate(camp.startDate || new Date().toISOString())}
                 </td>
                 <td className="p-3.5 text-slate-400 truncate max-w-[90px]">
                   {camp.ownerName}

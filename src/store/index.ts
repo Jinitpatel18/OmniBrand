@@ -738,7 +738,48 @@ export const useAppStore = create<AppStore>()(
           }
 
           if (Array.isArray(campaignsRes?.campaigns) && campaignsRes.campaigns.length > 0) {
-            set({ campaigns: campaignsRes.campaigns });
+            const brandList = dbBrands || get().brands;
+            const normalized = campaignsRes.campaigns.map((c: any) => {
+              const matchedBrand = brandList.find((b: any) => b.id === (c.brandId || c.brand_id)) || brandList[0];
+              const startIso = c.startDate || c.start_date || c.created_at || new Date().toISOString();
+              const endIso = c.endDate || c.end_date || new Date(Date.now() + 7 * 86400_000).toISOString();
+              const rawChannels = Array.isArray(c.channels) ? c.channels : [];
+              const normChannels = rawChannels.map((ch: any) =>
+                typeof ch === "string"
+                  ? {
+                      platform: ch,
+                      aspectRatio: "SQUARE_1_1",
+                      scheduledAt: startIso,
+                      status: c.status || "SCHEDULED",
+                    }
+                  : {
+                      platform: ch?.platform || "FACEBOOK",
+                      aspectRatio: ch?.aspectRatio || "SQUARE_1_1",
+                      scheduledAt: ch?.scheduledAt || startIso,
+                      status: ch?.status || c.status || "SCHEDULED",
+                    }
+              );
+
+              return {
+                ...c,
+                workspaceId: c.workspaceId || c.workspace_id || get().activeWorkspaceId,
+                brandId: c.brandId || c.brand_id || matchedBrand?.id || "",
+                brandName: c.brandName || matchedBrand?.name || "Brand",
+                brandColor: c.brandColor || matchedBrand?.brandKit?.primaryColor || "#3B82F6",
+                objective: c.objective || "AWARENESS",
+                budget: Number(c.budget ?? 5000),
+                spendToDate: Number(c.spendToDate ?? c.spend ?? 0),
+                leadsCount: Number(c.leadsCount ?? 0),
+                status: c.status || "SCHEDULED",
+                startDate: startIso,
+                endDate: endIso,
+                channels: normChannels,
+                hashtags: Array.isArray(c.hashtags) ? c.hashtags : [],
+                mediaUrl: c.mediaUrl || c.media_url || "",
+                publishJobs: Array.isArray(c.publishJobs) ? c.publishJobs : [],
+              };
+            });
+            set({ campaigns: normalized });
           }
         } catch (err) {
           console.warn("fetchTenancyData error:", err);
