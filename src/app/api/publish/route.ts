@@ -118,6 +118,13 @@ export async function POST(req: NextRequest) {
     }
 
     const scheduledWhen = scheduledAt ? new Date(scheduledAt) : null;
+    if (scheduledWhen && scheduledWhen.getTime() <= Date.now()) {
+      releaseIdempotencyKey(idempotencyKey, context.workspaceId);
+      return badRequestResponse(
+        "scheduledAt must be a future date and time. Use immediate mode (omit scheduledAt) to publish right now.",
+        instance
+      );
+    }
     const isFutureSchedule = Boolean(scheduledWhen && scheduledWhen.getTime() > Date.now());
     const isUuidWorkspace = UUID_RE.test(context.workspaceId);
 

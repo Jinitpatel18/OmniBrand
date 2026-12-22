@@ -21,12 +21,24 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-const ALGORITHMIC_PRESETS = [
-  { label: "Tomorrow 9:00 AM", iso: "2026-11-14T09:00" },
-  { label: "Peak B2B Thursday 10:00 AM", iso: "2026-11-19T10:00" },
-  { label: "Peak Instagram 7:00 PM", iso: "2026-11-15T19:00" },
-  { label: "Weekend Lifestyle Saturday 11:00 AM", iso: "2026-11-21T11:00" },
-];
+function formatLocalDatetime(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function getDynamicPresets() {
+  const now = new Date();
+  const in1h = new Date(now.getTime() + 60 * 60_000);
+  const tmr9 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 0);
+  const tmr19 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 19, 0);
+  const plus3d10 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 3, 10, 0);
+  return [
+    { label: "In 1 Hour", iso: formatLocalDatetime(in1h) },
+    { label: "Tomorrow 9:00 AM", iso: formatLocalDatetime(tmr9) },
+    { label: "Tomorrow 7:00 PM", iso: formatLocalDatetime(tmr19) },
+    { label: "In 3 Days 10:00 AM", iso: formatLocalDatetime(plus3d10) },
+  ];
+}
 
 export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void }) {
   const {
@@ -64,6 +76,8 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
 
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const algorithmicPresets = React.useMemo(() => getDynamicPresets(), []);
 
   const activeBrand = brands.find((b) => b.id === selectedBrandId) || brands[0];
   const activeVariant =
@@ -126,6 +140,19 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
   };
 
   const handleConfirmAndSchedule = async () => {
+    setScheduleError(null);
+
+    const targetScheduleStr = perChannelSchedule[selectedPlatforms[0]] || scheduledDate;
+    if (scheduleMode !== "IMMEDIATE") {
+      const targetMs = targetScheduleStr ? new Date(targetScheduleStr).getTime() : NaN;
+      if (!targetScheduleStr || Number.isNaN(targetMs) || targetMs <= Date.now()) {
+        setScheduleError(
+          "Selected schedule date & time is in the past. Please choose a future date & time, or switch to 'Post Immediately'."
+        );
+        return;
+      }
+    }
+
     setIsSubmitting(true);
 
     let resolvedMediaUrl: string | null = null;
@@ -187,7 +214,7 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
           channels: selectedPlatforms,
           caption: publishCaption,
           mediaUrls: publicMediaUrls,
-          ...(scheduleMode !== "IMMEDIATE" && scheduledDate ? { scheduledAt: new Date(scheduledDate).toISOString() } : {}),
+          ...(scheduleMode !== "IMMEDIATE" && targetScheduleStr ? { scheduledAt: new Date(targetScheduleStr).toISOString() } : {}),
         }),
       });
       const pubData = await pubRes.json().catch(() => ({}));
@@ -427,7 +454,7 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
                 Algorithmic High-Engagement Presets
               </span>
               <div className="flex items-center gap-2 flex-wrap">
-                {ALGORITHMIC_PRESETS.map((preset) => (
+                {algorithmicPresets.map((preset) => (
                   <button
                     key={preset.label}
                     type="button"
@@ -587,6 +614,11 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
       </div>
 
       {/* Final Confirmation Banner & Dispatch */}
+      {scheduleError && (
+        <div className="p-3 rounded-xl border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/50 text-xs text-red-700 dark:text-red-300 font-medium">
+          ⚠ {scheduleError}
+        </div>
+      )}
       <div className="p-5 rounded-2xl bg-gradient-to-r from-[var(--brand-primary)]/20 via-slate-900 to-slate-950 border border-[var(--brand-primary)]/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
           <h4 className="text-sm font-bold text-white flex items-center gap-2">

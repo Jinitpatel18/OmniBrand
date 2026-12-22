@@ -344,7 +344,11 @@ const initialWizardState: Omit<ComposerWizardState, "isOpen"> = {
   isRegenerating: false,
   complianceAcknowledged: false,
   scheduleMode: "SCHEDULED",
-  scheduledDate: new Date().toISOString().slice(0, 16),
+  scheduledDate: (() => {
+    const d = new Date(Date.now() + 60 * 60_000);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  })(),
   timezone: "UTC",
   perChannelSchedule: {},
   utmSource: "omnichannel",
