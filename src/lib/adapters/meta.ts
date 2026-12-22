@@ -35,6 +35,7 @@ export class MetaAdapter implements IntegrationAdapter {
     this.circuitBreaker = getCircuitBreaker(`META_${platform}`, {
       failureThreshold: 5,
       cooldownPeriodMs: 30_000,
+      timeoutMs: 45_000,
     });
     this.id = `adapter-meta-${platform.toLowerCase()}`;
     this.name = `Meta Graph API (${platform === "FACEBOOK" ? "Facebook Pages" : "Instagram"})`;
