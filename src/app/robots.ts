@@ -17,7 +17,6 @@ const PRIVATE_PATHS = [
   "/ai-agent-centre",
   "/customer-crm",
   "/analytics-roi",
-  "/seo-geo",
   "/automation-centre",
 ];
 
