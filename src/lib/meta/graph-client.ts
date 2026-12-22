@@ -70,11 +70,15 @@ export interface ShortLivedTokenResult {
 /** Step 1 of OAuth: authorization code -> short-lived user token (~1h). */
 export async function exchangeCodeForToken(code: string, redirectUri: string): Promise<ShortLivedTokenResult> {
   const { appId, appSecret } = getMetaConfig();
-  const data = await graphFetch<ShortLivedTokenResult>("/oauth/access_token", {
+  const data = await graphFetch<any>("/oauth/access_token", {
     method: "POST",
     body: { client_id: appId, client_secret: appSecret, redirect_uri: redirectUri, code },
   });
-  return data;
+  return {
+    accessToken: data.access_token || data.accessToken,
+    tokenType: data.token_type || data.tokenType,
+    expiresIn: data.expires_in ?? data.expiresIn,
+  };
 }
 
 /** Step 2: short-lived -> long-lived user token (~60 days). Same grant as refresh. */
@@ -98,7 +102,11 @@ export async function refreshLongLivedToken(longLivedToken: string): Promise<Sho
       fbtraceId: data?.error?.fbtrace_id,
     });
   }
-  return data as ShortLivedTokenResult;
+  return {
+    accessToken: data.access_token || data.accessToken,
+    tokenType: data.token_type || data.tokenType,
+    expiresIn: data.expires_in ?? data.expiresIn,
+  };
 }
 
 export interface MetaPage {
