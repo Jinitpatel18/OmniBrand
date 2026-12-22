@@ -62,10 +62,11 @@ export async function GET(req: NextRequest) {
           let data: { data?: any[] };
           try {
             data = await graphFetch<{ data?: any[] }>(
-              `/${pageId}/posts?fields=id,message,permalink_url,full_picture,created_time,reactions.summary(total_count),comments.summary(total_count),shares&limit=15`,
+              `/${pageId}/posts?fields=id,message,permalink_url,full_picture,created_time,reactions.summary(true),comments.summary(true),shares&limit=15`,
               { accessToken }
             );
-          } catch {
+          } catch (engErr: any) {
+            errors.push(`Facebook engagement fields fallback: ${engErr?.message || "restricted"}`);
             // Fallback to basic fields if engagement summary fields are restricted
             data = await graphFetch<{ data?: any[] }>(
               `/${pageId}/posts?fields=id,message,permalink_url,full_picture,created_time&limit=15`,

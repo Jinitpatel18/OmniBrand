@@ -45,8 +45,10 @@ export function SocialEngagementFeed() {
 
   const fetchLiveMetaFeed = useCallback(async () => {
     const isUuidWs = Boolean(activeWorkspaceId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeWorkspaceId));
-    const qs = isUuidWs && activeWorkspaceId ? `?workspaceId=${encodeURIComponent(activeWorkspaceId)}` : "";
-    const res = await fetch(`/api/meta/feed${qs}`);
+    const params = new URLSearchParams();
+    if (isUuidWs && activeWorkspaceId) params.set("workspaceId", activeWorkspaceId);
+    params.set("_t", String(Date.now()));
+    const res = await fetch(`/api/meta/feed?${params.toString()}`, { cache: "no-store" });
     if (!res.ok) return { count: 0, errors: [`HTTP ${res.status}`] };
     const data = await res.json().catch(() => ({}));
     if (!data?.success || !Array.isArray(data.posts)) {

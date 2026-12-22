@@ -47,7 +47,12 @@ export async function graphFetch<T = any>(
     url.searchParams.set("access_token", options.accessToken);
   }
 
-  const res = await fetch(url.toString(), { method: options.method ?? "GET", headers, body });
+  const res = await fetch(url.toString(), {
+    method: options.method ?? "GET",
+    headers,
+    body,
+    cache: "no-store",
+  });
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok || data?.error) {
     const e = data?.error ?? {};
