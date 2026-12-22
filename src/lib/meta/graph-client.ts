@@ -160,27 +160,32 @@ export async function publishToFacebookPage(args: {
 }): Promise<FacebookPublishResult> {
   const { pageId, pageAccessToken, message, mediaUrls, linkUrl } = args;
 
-  if (mediaUrls && mediaUrls.length > 0) {
-    // Photo post: first image carries the caption; extra images are
-    // posted as unpublished photos and attached via attached_media.
-    const photo = await graphFetch<{ id: string }>(`/${pageId}/photos`, {
+  if (mediaUrls && mediaUrls.length === 1) {
+    // Single photo post: publish directly to /{pageId}/photos with caption
+    const photo = await graphFetch<{ id: string; post_id?: string }>(`/${pageId}/photos`, {
       method: "POST",
       accessToken: pageAccessToken,
-      body: { url: mediaUrls[0], caption: message, published: false },
+      body: { url: mediaUrls[0], caption: message, published: true },
     });
-    const attached = [{ media_fbid: photo.id }];
-    for (const url of mediaUrls.slice(1)) {
-      const extra = await graphFetch<{ id: string }>(`/${pageId}/photos`, {
+    const finalId = photo.post_id || photo.id;
+    return { postId: finalId, externalUrl: `https://www.facebook.com/${finalId}` };
+  }
+
+  if (mediaUrls && mediaUrls.length > 1) {
+    // Multi-photo post: upload each unpublished photo then attach to /{pageId}/feed
+    const attached: Array<{ media_fbid: string }> = [];
+    for (const url of mediaUrls) {
+      const photo = await graphFetch<{ id: string }>(`/${pageId}/photos`, {
         method: "POST",
         accessToken: pageAccessToken,
         body: { url, published: false },
       });
-      attached.push({ media_fbid: extra.id });
+      attached.push({ media_fbid: photo.id });
     }
     const feed = await graphFetch<{ id: string }>(`/${pageId}/feed`, {
       method: "POST",
       accessToken: pageAccessToken,
-      body: { message: "", attached_media: attached },
+      body: { message, attached_media: attached },
     });
     return { postId: feed.id, externalUrl: `https://www.facebook.com/${feed.id}` };
   }

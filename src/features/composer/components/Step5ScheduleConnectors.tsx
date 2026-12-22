@@ -79,45 +79,102 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
     setTimeout(() => setCopiedUrl(false), 2000);
   };
 
-  const handleConfirmAndSchedule = () => {
+  /**
+   * Converts a data:image/* URI (including SVG posters) into a raster PNG
+   * and uploads it to Supabase Storage so Meta Graph API receives a public HTTPS URL.
+   */
+  const rasterizeAndUploadDataUrl = async (dataUrl: string): Promise<string | null> => {
+    try {
+      const pngDataUrl = await new Promise<string>((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          const width = img.naturalWidth || 1080;
+          const height = img.naturalHeight || 1350;
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            reject(new Error("Canvas 2D context unavailable"));
+            return;
+          }
+          ctx.fillStyle = "#0f172a";
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL("image/png"));
+        };
+        img.onerror = () => reject(new Error("Failed to load image for rasterization"));
+        img.src = dataUrl;
+      });
+
+      const res = await fetch("/api/media/upload-public", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(activeWorkspaceId ? { "x-workspace-id": activeWorkspaceId } : {}),
+        },
+        body: JSON.stringify({ dataUrl: pngDataUrl }),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data?.publicUrl || null;
+    } catch (err) {
+      console.error("Media rasterize/upload failed:", err);
+      return null;
+    }
+  };
+
+  const handleConfirmAndSchedule = async () => {
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      setIsSubmitting(false);
-
-      // Trigger Confetti Celebration!
-      try {
-        confetti({
-          particleCount: 120,
-          spread: 80,
-          origin: { y: 0.6 },
-          colors: [
-            activeBrand?.brandKit?.primaryColor || "#E8B04B",
-            "#60A5FA",
-            "#34D399",
-            "#F472B6",
-          ],
-        });
-      } catch (err) {
-        // Fallback gracefully
+    let resolvedMediaUrl: string | null = null;
+    if (activeVariant?.url) {
+      if (activeVariant.url.startsWith("data:image/")) {
+        resolvedMediaUrl = await rasterizeAndUploadDataUrl(activeVariant.url);
+      } else if (/^https?:\/\//i.test(activeVariant.url)) {
+        resolvedMediaUrl = activeVariant.url;
       }
+    }
 
-      const campaignId = `cmp-${Date.now()}`;
-      const newJobs = selectedPlatforms.map((platform) => ({
-        id: `job-${Date.now()}-${platform.toLowerCase()}`,
-        workspaceId: activeWorkspaceId,
-        campaignId,
-        campaignName,
-        brandName: activeBrand.name,
-        brandColor: activeBrand.brandKit?.primaryColor || "#3B82F6",
-        platform,
-        idempotencyKey: `idemp_${Date.now()}_${platform.toLowerCase()}`,
-        status: "SCHEDULED" as const,
-        scheduledAt: perChannelSchedule[platform] || scheduledDate,
-        retryCount: 0,
-        mediaUrl: activeVariant?.url || "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1080&auto=format&fit=crop&q=80",
-        caption:
-          repurposedVariants[platform]?.caption ||
+    setIsSubmitting(false);
+
+    // Trigger Confetti Celebration!
+    try {
+      confetti({
+        particleCount: 120,
+        spread: 80,
+        origin: { y: 0.6 },
+        colors: [
+          activeBrand?.brandKit?.primaryColor || "#E8B04B",
+          "#60A5FA",
+          "#34D399",
+          "#F472B6",
+        ],
+      });
+    } catch (err) {
+      // Fallback gracefully
+    }
+
+    const campaignId = `cmp-${Date.now()}`;
+    const newJobs = selectedPlatforms.map((platform) => ({
+      id: `job-${Date.now()}-${platform.toLowerCase()}`,
+      workspaceId: activeWorkspaceId,
+      campaignId,
+      campaignName,
+      brandName: activeBrand.name,
+      brandColor: activeBrand.brandKit?.primaryColor || "#3B82F6",
+      platform,
+      idempotencyKey: `idemp_${Date.now()}_${platform.toLowerCase()}`,
+      status: "SCHEDULED" as const,
+      scheduledAt: perChannelSchedule[platform] || scheduledDate,
+      retryCount: 0,
+      mediaUrl:
+        resolvedMediaUrl ||
+        activeVariant?.url ||
+        "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1080&auto=format&fit=crop&q=80",
+      caption:
+        repurposedVariants[platform]?.caption ||
           "Campaign announcement flight dispatched through OmniBrand OS.",
         metrics: {
           views: 0,
@@ -192,6 +249,16 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
       });
 
       // Persist scheduled flight directly into the Supabase database
+      const rawCaption =
+        repurposedVariants[selectedPlatforms[0]]?.caption ||
+        "Campaign announcement flight dispatched through OmniBrand OS.";
+      const rawHashtags = repurposedVariants[selectedPlatforms[0]]?.hashtags || [];
+      const hashtagSuffix = rawHashtags.length > 0 ? `\n\n${rawHashtags.join(" ")}` : "";
+      const publishCaption =
+        rawHashtags.length > 0 && !rawCaption.includes(rawHashtags[0])
+          ? `${rawCaption}${hashtagSuffix}`
+          : rawCaption;
+
       fetch("/api/campaigns", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -208,22 +275,14 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
           startDate: scheduledDate,
           endDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(),
           channels: selectedPlatforms,
-          mediaUrl: activeVariant?.url,
-          caption:
-            repurposedVariants[selectedPlatforms[0]]?.caption ||
-            "Campaign announcement flight dispatched through OmniBrand OS.",
-          hashtags: repurposedVariants[selectedPlatforms[0]]?.hashtags || ["#OmniBrand"],
+          mediaUrl: resolvedMediaUrl || activeVariant?.url,
+          caption: publishCaption,
+          hashtags: rawHashtags,
         }),
       }).catch((err) => console.error("Campaign DB persist failed:", err));
 
       // Dispatch to real publishing pipeline (/api/publish -> MetaAdapter / Ayrshare)
-      const publishCaption =
-        repurposedVariants[selectedPlatforms[0]]?.caption ||
-        "Campaign announcement flight dispatched through OmniBrand OS.";
-      const publicMediaUrls =
-        activeVariant?.url && /^https?:\/\//i.test(activeVariant.url)
-          ? [activeVariant.url]
-          : [];
+      const publicMediaUrls = resolvedMediaUrl ? [resolvedMediaUrl] : [];
 
       fetch("/api/publish", {
         method: "POST",
@@ -238,14 +297,15 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
         }),
       }).catch((err) => console.error("Publish dispatch failed:", err));
 
-      if (activeVariant?.url) {
+      if (resolvedMediaUrl || activeVariant?.url) {
+        const finalUrl = resolvedMediaUrl || activeVariant!.url;
         fetch("/api/media/assets", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             workspaceId: activeWorkspaceId,
-            url: activeVariant.url,
-            thumbnailUrl: activeVariant.url,
+            url: finalUrl,
+            thumbnailUrl: finalUrl,
             aspectRatio: platformAspectRatios[selectedPlatforms[0]] || "SQUARE_1_1",
             promptUsed: campaignName,
           }),
@@ -258,7 +318,6 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
         resetComposerWizard();
         onComplete();
       }, 1500);
-    }, 1200);
   };
 
   return (
