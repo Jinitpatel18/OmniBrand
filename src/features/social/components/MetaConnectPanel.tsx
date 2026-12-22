@@ -56,7 +56,15 @@ export function MetaConnectPanel() {
     const connected = params.get("meta_connected");
     const err = params.get("meta_error");
     if (connected) setNotice(`Connected: ${connected}`);
-    if (err) setError(`Meta connection failed (${err}). See docs/meta-setup-guide.md.`);
+    if (err) {
+      if (err === "no_facebook_pages_found") {
+        setError(
+          "No Facebook Pages were granted. Click 'Connect Meta accounts' -> click 'Edit settings' in the Facebook popup -> select your Page (e.g. OmniBrand Test) & Instagram account, then Continue."
+        );
+      } else {
+        setError(`Meta connection failed (${err}). See docs/meta-setup-guide.md.`);
+      }
+    }
     if (connected || err) {
       window.history.replaceState({}, "", window.location.pathname);
     }
