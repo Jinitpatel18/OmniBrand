@@ -113,12 +113,13 @@ export interface MetaPage {
   id: string;
   name: string;
   access_token: string;
+  instagram_business_account?: { id: string; username?: string };
   instagram_accounts?: { data?: Array<{ id: string; username?: string }> };
 }
 
 export async function listUserPages(userAccessToken: string): Promise<MetaPage[]> {
   const data = await graphFetch<{ data?: MetaPage[] }>(
-    `/me/accounts?fields=id,name,access_token,instagram_accounts{id,username}&limit=100`,
+    `/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&limit=100`,
     { accessToken: userAccessToken }
   );
   return data.data ?? [];

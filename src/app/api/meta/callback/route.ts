@@ -8,7 +8,7 @@ import {
   MetaApiError,
 } from "@/lib/meta/graph-client";
 import { encryptSecret } from "@/lib/crypto/kms-encryption";
-import { prisma } from "@/lib/db/prisma-tenant";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { writeAuditLog } from "@/lib/audit/audit-logger";
 
 export const dynamic = "force-dynamic";
@@ -50,81 +50,60 @@ export async function GET(req: NextRequest) {
     }
 
     const connected: string[] = [];
-    const now = new Date();
+    const nowIso = new Date().toISOString();
+    const supabaseAdmin = createAdminClient();
 
     for (const page of pages) {
       // FACEBOOK row (one per managed Page)
-      await prisma.socialAccount.upsert({
-        where: {
-          workspace_id_provider_platform_external_account_id: {
+      const { error: fbErr } = await supabaseAdmin
+        .from("social_accounts")
+        .upsert(
+          {
             workspace_id: state.workspaceId,
             provider: "META",
             platform: "FACEBOOK",
             external_account_id: page.id,
+            page_id: page.id,
+            page_name: page.name,
+            access_token_encrypted: encryptSecret(page.access_token),
+            token_expires_at: null,
+            scopes: [...META_OAUTH_SCOPES],
+            status: "CONNECTED",
+            metadata: { connected_by: state.userId, via: "oauth" },
+            updated_at: nowIso,
           },
-        },
-        create: {
-          workspace_id: state.workspaceId,
-          provider: "META",
-          platform: "FACEBOOK",
-          external_account_id: page.id,
-          page_id: page.id,
-          page_name: page.name,
-          access_token_encrypted: encryptSecret(page.access_token),
-          token_expires_at: null, // Page tokens do not expire (unless app password changes etc.)
-          scopes: [...META_OAUTH_SCOPES],
-          status: "CONNECTED",
-          metadata: { connected_by: state.userId, via: "oauth" },
-          created_at: now,
-          updated_at: now,
-        },
-        update: {
-          page_name: page.name,
-          access_token_encrypted: encryptSecret(page.access_token),
-          status: "CONNECTED",
-          scopes: [...META_OAUTH_SCOPES],
-          updated_at: now,
-        },
-      });
+          { onConflict: "workspace_id,provider,platform,external_account_id" }
+        );
+      if (fbErr) throw new Error(`Failed saving Facebook Page: ${fbErr.message}`);
       connected.push(`facebook:${page.name}`);
 
       // INSTAGRAM row(s) linked to this Page (Creator/Business accounts)
-      const igAccounts = page.instagram_accounts?.data ?? [];
+      const igAccounts = [
+        ...(page.instagram_business_account ? [page.instagram_business_account] : []),
+        ...(page.instagram_accounts?.data ?? []),
+      ];
       for (const ig of igAccounts) {
-        await prisma.socialAccount.upsert({
-          where: {
-            workspace_id_provider_platform_external_account_id: {
+        const { error: igErr } = await supabaseAdmin
+          .from("social_accounts")
+          .upsert(
+            {
               workspace_id: state.workspaceId,
               provider: "META",
               platform: "INSTAGRAM",
               external_account_id: ig.id,
+              page_id: page.id,
+              page_name: page.name,
+              username: ig.username ?? null,
+              access_token_encrypted: encryptSecret(userToken),
+              token_expires_at: userTokenExpiry ? userTokenExpiry.toISOString() : null,
+              scopes: [...META_OAUTH_SCOPES],
+              status: "CONNECTED",
+              metadata: { connected_by: state.userId, via: "oauth", page: page.name },
+              updated_at: nowIso,
             },
-          },
-          create: {
-            workspace_id: state.workspaceId,
-            provider: "META",
-            platform: "INSTAGRAM",
-            external_account_id: ig.id,
-            page_id: page.id,
-            page_name: page.name,
-            username: ig.username ?? null,
-            access_token_encrypted: encryptSecret(userToken),
-            token_expires_at: userTokenExpiry,
-            scopes: [...META_OAUTH_SCOPES],
-            status: "CONNECTED",
-            metadata: { connected_by: state.userId, via: "oauth", page: page.name },
-            created_at: now,
-            updated_at: now,
-          },
-          update: {
-            username: ig.username ?? null,
-            page_id: page.id,
-            access_token_encrypted: encryptSecret(userToken),
-            token_expires_at: userTokenExpiry,
-            status: "CONNECTED",
-            updated_at: now,
-          },
-        });
+            { onConflict: "workspace_id,provider,platform,external_account_id" }
+          );
+        if (igErr) throw new Error(`Failed saving Instagram account: ${igErr.message}`);
         connected.push(`instagram:@${ig.username ?? ig.id}`);
       }
     }

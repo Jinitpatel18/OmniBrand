@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveRequestContext } from "@/lib/context/request-context";
-import { prisma } from "@/lib/db/prisma-tenant";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSecret } from "@/lib/crypto/kms-encryption";
 import { revokeUserToken } from "@/lib/meta/graph-client";
 import { writeAuditLog } from "@/lib/audit/audit-logger";
@@ -12,24 +12,18 @@ export const runtime = "nodejs";
 export async function GET(req: NextRequest) {
   try {
     const context = await resolveRequestContext(req);
-    const accounts = await prisma.socialAccount.findMany({
-      where: { workspace_id: context.workspaceId, provider: "META" },
-      orderBy: { created_at: "asc" },
-      select: {
-        id: true,
-        platform: true,
-        external_account_id: true,
-        page_id: true,
-        page_name: true,
-        username: true,
-        status: true,
-        token_expires_at: true,
-        scopes: true,
-        created_at: true,
-        updated_at: true,
-      },
-    });
-    return NextResponse.json({ success: true, accounts });
+    const supabaseAdmin = createAdminClient();
+    const { data: accounts, error } = await supabaseAdmin
+      .from("social_accounts")
+      .select("id, platform, external_account_id, page_id, page_name, username, status, token_expires_at, scopes, created_at, updated_at")
+      .eq("workspace_id", context.workspaceId)
+      .eq("provider", "META")
+      .order("created_at", { ascending: true });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+    return NextResponse.json({ success: true, accounts: accounts || [] });
   } catch (error: any) {
     return NextResponse.json({ error: error?.message || "Failed to list accounts" }, { status: error?.statusCode ?? 400 });
   }
@@ -42,9 +36,15 @@ export async function DELETE(req: NextRequest) {
     const id = req.nextUrl.searchParams.get("id");
     if (!id) return NextResponse.json({ error: "Query param 'id' is required" }, { status: 400 });
 
-    const account = await prisma.socialAccount.findFirst({
-      where: { id, workspace_id: context.workspaceId, provider: "META" },
-    });
+    const supabaseAdmin = createAdminClient();
+    const { data: account } = await supabaseAdmin
+      .from("social_accounts")
+      .select("*")
+      .eq("id", id)
+      .eq("workspace_id", context.workspaceId)
+      .eq("provider", "META")
+      .maybeSingle();
+
     if (!account) return NextResponse.json({ error: "Account not found" }, { status: 404 });
 
     // Best-effort token revocation; only user tokens can revoke permissions.
@@ -55,10 +55,10 @@ export async function DELETE(req: NextRequest) {
       /* token already unreadable — still wipe the row below */
     }
 
-    await prisma.socialAccount.update({
-      where: { id: account.id },
-      data: { status: "REVOKED", access_token_encrypted: "revoked", updated_at: new Date() },
-    });
+    await supabaseAdmin
+      .from("social_accounts")
+      .update({ status: "REVOKED", access_token_encrypted: "revoked", updated_at: new Date().toISOString() })
+      .eq("id", account.id);
 
     await writeAuditLog({
       workspaceId: context.workspaceId,
