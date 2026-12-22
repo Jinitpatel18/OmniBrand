@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/db/prisma-tenant";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSecret, encryptSecret } from "@/lib/crypto/kms-encryption";
 import {
   publishToFacebookPage,
@@ -43,11 +43,19 @@ export async function publishViaMeta(args: {
     };
   }
 
-  const account = await prisma.socialAccount.findFirst({
-    where: { workspace_id: args.workspaceId, provider: "META", platform: args.platform, status: "CONNECTED" },
-    orderBy: { updated_at: "desc" },
-  });
-  if (!account) {
+  const supabaseAdmin = createAdminClient();
+  const { data: account, error: accErr } = await supabaseAdmin
+    .from("social_accounts")
+    .select("*")
+    .eq("workspace_id", args.workspaceId)
+    .eq("provider", "META")
+    .eq("platform", args.platform)
+    .eq("status", "CONNECTED")
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (accErr || !account) {
     return {
       success: false,
       errorCode: "ERR_AUTH_EXPIRED",
@@ -68,14 +76,14 @@ export async function publishViaMeta(args: {
     try {
       const refreshed = await refreshLongLivedToken(accessToken);
       accessToken = refreshed.accessToken;
-      await prisma.socialAccount.update({
-        where: { id: account.id },
-        data: {
+      await supabaseAdmin
+        .from("social_accounts")
+        .update({
           access_token_encrypted: encryptSecret(refreshed.accessToken),
-          token_expires_at: refreshed.expiresIn ? new Date(Date.now() + refreshed.expiresIn * 1000) : expiresAt ? new Date(expiresAt) : null,
-          updated_at: new Date(),
-        },
-      });
+          token_expires_at: refreshed.expiresIn ? new Date(Date.now() + refreshed.expiresIn * 1000).toISOString() : expiresAt ? new Date(expiresAt).toISOString() : null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", account.id);
     } catch {
       // Refresh failure is not fatal yet if the token still has days left;
       // the publish call below will surface a hard auth error if truly dead.
@@ -109,9 +117,11 @@ export async function publishViaMeta(args: {
   } catch (err) {
     const metaErr = err instanceof MetaApiError ? err : null;
     if (metaErr?.code && META_TOKEN_CODES.has(metaErr.code)) {
-      await prisma.socialAccount
-        .update({ where: { id: account.id }, data: { status: "EXPIRED", updated_at: new Date() } })
-        .catch(() => undefined);
+      await supabaseAdmin
+        .from("social_accounts")
+        .update({ status: "EXPIRED", updated_at: new Date().toISOString() })
+        .eq("id", account.id)
+        .then(() => undefined, () => undefined);
     }
     return {
       success: false,

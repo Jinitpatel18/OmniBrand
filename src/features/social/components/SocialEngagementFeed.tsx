@@ -40,6 +40,7 @@ export function SocialEngagementFeed() {
 
   const [platformFilter, setPlatformFilter] = useState<string>("ALL");
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [refreshToast, setRefreshToast] = useState<string | null>(null);
   const [liveMetaJobs, setLiveMetaJobs] = useState<PublishJobItem[]>([]);
 
@@ -86,7 +87,9 @@ export function SocialEngagementFeed() {
   }, [activeWorkspaceId, activeBrand?.name]);
 
   useEffect(() => {
-    fetchLiveMetaFeed().catch(() => undefined);
+    fetchLiveMetaFeed()
+      .catch(() => undefined)
+      .finally(() => setIsInitialLoading(false));
   }, [fetchLiveMetaFeed]);
 
   // Collect all published jobs across live Meta feed, campaigns, and store (with sample fallback if empty)
@@ -127,23 +130,8 @@ export function SocialEngagementFeed() {
       }
     });
 
-    // If no custom posts published yet, show sample verified campaign posts
-    if (list.length === 0) {
-      MOCK_CAMPAIGNS.forEach((c) => {
-        c.publishJobs?.forEach((job) => {
-          if (!seen.has(job.id)) {
-            seen.add(job.id);
-            list.push({
-              ...job,
-              brandName: activeBrand?.name || job.brandName,
-            });
-          }
-        });
-      });
-    }
-
     return list;
-  }, [liveMetaJobs, campaigns, storeJobs, activeBrand]);
+  }, [liveMetaJobs, campaigns, storeJobs]);
 
   // Telemetry Aggregates
   const totalLikes = allPublishedJobs.reduce((sum, j) => sum + (j.metrics?.likes || 0), 0);
@@ -280,7 +268,12 @@ export function SocialEngagementFeed() {
       )}
 
       {/* Published Posts Grid */}
-      {filteredJobs.length === 0 ? (
+      {isInitialLoading && filteredJobs.length === 0 ? (
+        <div className="p-12 text-center rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/40 space-y-3">
+          <RefreshCw className="h-8 w-8 mx-auto text-blue-500 animate-spin" />
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">Loading Live Posts &amp; Telemetry...</h3>
+        </div>
+      ) : filteredJobs.length === 0 ? (
         <div className="p-12 text-center rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/40 space-y-3">
           <Film className="h-10 w-10 mx-auto text-slate-400" />
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">No Published Posts Found for {platformFilter}</h3>
@@ -424,15 +417,21 @@ export function SocialEngagementFeed() {
                         <span>{metrics.engagementRate}% Engagement</span>
                       </div>
 
-                      <a
-                        href={metrics.postUrl || "#"}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 flex items-center gap-1 hover:underline"
-                      >
-                        <span>View Live Post</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
+                      {metrics.postUrl && /^https?:\/\//i.test(metrics.postUrl) ? (
+                        <a
+                          href={metrics.postUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 flex items-center gap-1 hover:underline"
+                        >
+                          <span>View Live Post</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      ) : (
+                        <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                          Pending Live URL
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
