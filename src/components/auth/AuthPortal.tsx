@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAppStore } from "@/store";
+import { BrandMark } from "@/components/brand/BrandMark";
 import { Button } from "@/components/ui/button";
 import {
   ShieldCheck,
@@ -236,10 +237,8 @@ export function AuthPortal({ initialMode = "SIGN_UP" }: { initialMode?: "SIGN_IN
       <div className="w-full max-w-md relative z-10 space-y-6">
         {/* Brand OS Logo Header */}
         <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-[linear-gradient(135deg,#8b5cf6,#ff2d95_55%,#ffb84d)] p-0.5 shadow-[0_14px_36px_-10px_rgba(255,45,149,0.85)] mb-2">
-            <div className="h-full w-full rounded-[14px] bg-white dark:bg-[#0b0a1c] flex items-center justify-center">
-              <ShieldCheck className="h-7 w-7 text-[#7c3aed] dark:text-[#c4b5fd]" />
-            </div>
+          <div className="mb-2 flex justify-center">
+            <BrandMark className="h-14 w-14" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-[#f6f3ff]">
             OmniBrand <span className="bg-[linear-gradient(100deg,#8b5cf6,#ff2d95)] bg-clip-text text-transparent">OS</span>

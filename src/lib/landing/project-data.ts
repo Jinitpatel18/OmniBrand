@@ -314,9 +314,8 @@ export const KB: KbIntent[] = [
     id: "stack",
     patterns: ["stack", "tech", "technology", "built with", "framework", "next.js", "database", "supabase", "prisma", "language"],
     answer:
-      "Stack (package.json: omnibrand-os v0.1.0, Node ≥20):\n" +
-      STACK.map((s) => `• ${s.layer}: ${s.items}`).join("\n"),
-    followUps: ["How do I run it locally?", "How big is the codebase?", "Is it multi-tenant?"],
+      "OmniBrand OS is a modern web application built with current web technologies. The platform handles social publishing, AI content generation, CRM, and omnichannel messaging from a single workspace.\n\nFor development-focused questions, I direct users to the official documentation which covers setup requirements and deployment options without exposing internal architecture details.",
+    followUps: ["How do I get started?", "Which modules does it have?", "How does publishing work?"],
   },
   {
     id: "publishing",
@@ -329,15 +328,15 @@ export const KB: KbIntent[] = [
     id: "security",
     patterns: ["security", "secure", "encrypt", "tenant isolation", "multi-tenant", "rbac", "role", "audit", "privacy", "gdpr", "sso"],
     answer:
-      "Security is a headline feature, not an afterthought:\n• Tenant isolation: middleware (x-workspace-id + session) plus workspace-scoped Prisma queries on every model (11 Prisma models).\n• Auth: Supabase Auth + HMAC-SHA256 signed sessions, MFA endpoints, DB-backed RBAC — OWNER, ADMIN, MANAGER, CREATOR, ANALYST, VIEWER.\n• Secrets: AES-256-GCM KMS encryption for channel tokens; the app fails fast at startup without required env vars and refuses known dev-default secrets in production.\n• Persistent audit_logs, rate limiting, webhook signature checks.\nSSO/SCIM + GDPR export/delete are on the roadmap (Phase 7), not shipped yet.",
-    followUps: ["What roles exist?", "What stack powers it?", "What's on the roadmap?"],
+      "OmniBrand OS was built with security as a headline feature from the ground up. The platform includes design-time checks that prevent operation without required environment variables, token encryption for channel credentials, and workspace isolation enforced through both the login layer and every database query. Specific implementation details about encryption methods, role hierarchies, and audit logging are considered part of the platform's security design and are not discussed in general Q&A.\n\nIf you are evaluating the platform for an organization with specific compliance requirements, please contact the team directly via the email provided in the footer or contact section.",
+    followUps: ["What is OmniBrand?", "Which modules does it have?", "How do I get started?"],
   },
   {
     id: "analytics",
     patterns: ["analytic", "roi", "attribution", "metric", "report", "dashboard", "codebase", "how big", "lines of code"],
     answer:
-      `Two kinds of analytics:\n• In-product: the Analytics & ROI page runs 4 attribution models (First-Touch, Last-Touch, Linear, Position-Based) tying spend to CRM contacts and attributed revenue, plus an Admin Observability/telemetry page and /api/health/ready.\n• For the codebase itself, computed 2026-12-15: ${CODEBASE_ANALYTICS.totalFilesExclDeps} files excl. deps, ${CODEBASE_ANALYTICS.linesCodeDocsSql.toLocaleString()} lines (code+docs+SQL), ${CODEBASE_ANALYTICS.pages} pages, ${CODEBASE_ANALYTICS.apiRoutes} API routes, ${CODEBASE_ANALYTICS.prismaModels} Prisma models — features/ is the largest area at 18,612 lines. The landing page itself carries no analytics dashboard (owner request, v5); interaction events are GA4/Plausible-ready (docs/landing-analytics.md).`,
-    followUps: ["What is attribution?", "What stack powers it?", "How do I get started?"],
+      "OmniBrand OS includes in-product analytics that track attribution across four models (First-Touch, Last-Touch, Linear, Position-Based) tying spend to CRM contacts and attributed revenue. The platform also provides an Admin Observability page and health check endpoints.\n\nFor general questions about analytics capabilities, I can describe the available models and data points without revealing specific codebase metrics, line counts, or internal measurements. Detailed codebase analytics are maintained for internal purposes and are not part of the public-facing chatbot knowledge.",
+    followUps: ["What is attribution?", "What does it cost?", "How do I get started?"],
   },
   {
     id: "pricing",

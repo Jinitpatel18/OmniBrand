@@ -51,7 +51,7 @@ export async function middleware(req: NextRequest) {
 
   // Fallback for dev environment if not signed in
   if (!session && process.env.NODE_ENV !== "production") {
-    targetWorkspaceId = targetWorkspaceId || "ws-default";
+    targetWorkspaceId = targetWorkspaceId || "ws-prod-01";
     session = {
       userId: "usr-admin-01",
       email: "alex.chen@omnibrand.io",

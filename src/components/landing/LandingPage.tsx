@@ -49,6 +49,8 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { OrbitScene } from "./OrbitScene";
+import { GlobeBackdrop } from "./GlobeBackdrop";
+import { BrandMark } from "@/components/brand/BrandMark";
 import { CONTACT_EMAIL, PRICING_TIERS, PRODUCT_MODULES, trackEvent } from "@/lib/landing/project-data";
 
 interface LandingPageProps {
@@ -194,13 +196,14 @@ export const LandingPage = ({ onGetStarted, onViewDemo }: LandingPageProps) => {
 
   return (
     <div className="lp-root relative min-h-screen overflow-x-hidden antialiased selection:bg-[#ff2d95] selection:text-[#ffffff]">
+      {/* Fixed 3D Earth background — appears only after the hero scrolls away */}
+      <GlobeBackdrop />
+
       {/* ============================== HEADER ============================== */}
       <header className="sticky top-0 z-40 border-b border-[#ffffff0d] bg-[#06060f]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between px-4 sm:px-6">
           <a href="#top" className={`flex items-center gap-2.5 rounded-xl ${focusRing}`} aria-label="OmniBrand OS — back to top">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#8b5cf6,#ff2d95_55%,#ffb84d)] shadow-[0_10px_30px_-8px_rgba(255,45,149,0.8)]">
-              <Sparkles className="h-5 w-5 text-[#0a0a14]" aria-hidden="true" />
-            </span>
+            <BrandMark className="h-10 w-10" />
             <span className="leading-none">
               <span className="block text-[17px] font-extrabold tracking-tight text-[#f6f3ff]">OmniBrand</span>
               <span className="mt-1 block font-mono text-[9px] font-bold uppercase tracking-[0.22em] text-[#c4b5fd]">Marketing OS</span>
@@ -257,9 +260,9 @@ export const LandingPage = ({ onGetStarted, onViewDemo }: LandingPageProps) => {
         )}
       </header>
 
-      <main id="top">
+      <main id="top" className="relative z-10">
         {/* ============================== HERO ============================== */}
-        <section className="relative overflow-hidden">
+        <section data-lp-hero className="relative overflow-hidden bg-[#06060f]">
           <div className="lp-grid pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" />
           <div className="lp-blob pointer-events-none absolute -left-32 -top-28 h-[440px] w-[440px] rounded-full bg-[#8b5cf6]/35 blur-[110px]" aria-hidden="true" />
           <div className="lp-blob lp-blob-slow pointer-events-none absolute -right-28 top-6 h-[480px] w-[480px] rounded-full bg-[#ff2d95]/25 blur-[120px]" aria-hidden="true" />
@@ -515,7 +518,7 @@ export const LandingPage = ({ onGetStarted, onViewDemo }: LandingPageProps) => {
         </section>
 
         {/* ============================== PRICING ============================== */}
-        <section id="pricing" className="scroll-mt-24 bg-[#07060f]">
+        <section id="pricing" className="relative scroll-mt-24">
           <div className={shell}>
             <div className="text-center">
               <span className={sectionTag}>
@@ -611,7 +614,7 @@ export const LandingPage = ({ onGetStarted, onViewDemo }: LandingPageProps) => {
         </section>
 
         {/* ============================== FAQ ============================== */}
-        <section id="faq" className="scroll-mt-24 border-y border-[#ffffff0d] bg-[#080814]">
+        <section id="faq" className="relative scroll-mt-24 border-y border-[#ffffff0d] bg-[#080814]/55">
           <div className={shell}>
             <div className="max-w-2xl">
               <span className={sectionTag}>
@@ -695,14 +698,12 @@ export const LandingPage = ({ onGetStarted, onViewDemo }: LandingPageProps) => {
       </main>
 
       {/* ============================== FOOTER ============================== */}
-      <footer className="border-t border-[#ffffff0d] bg-[#04040b] text-[#a6a3c2]">
+      <footer className="relative z-10 border-t border-[#ffffff0d] bg-[#04040b] text-[#a6a3c2]">
         <div className="h-1 bg-[linear-gradient(90deg,#8b5cf6,#ff2d95,#ffb84d,#22d3ee)]" aria-hidden="true" />
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2">
             <a href="#top" className={`inline-flex items-center gap-2.5 rounded-xl ${focusRing}`} aria-label="OmniBrand OS — back to top">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#8b5cf6,#ff2d95_55%,#ffb84d)] shadow-[0_10px_30px_-8px_rgba(255,45,149,0.8)]">
-                <Sparkles className="h-5 w-5 text-[#0a0a14]" aria-hidden="true" />
-              </span>
+              <BrandMark className="h-10 w-10" />
               <span className="leading-none">
                 <span className="block text-[17px] font-extrabold tracking-tight text-[#f6f3ff]">OmniBrand</span>
                 <span className="mt-1 block font-mono text-[9px] font-bold uppercase tracking-[0.22em] text-[#c4b5fd]">Marketing OS</span>
