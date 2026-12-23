@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useAppStore } from "@/store";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +21,8 @@ import {
 
 export function AuthPortal({ initialMode = "SIGN_UP" }: { initialMode?: "SIGN_IN" | "SIGN_UP" }) {
   const { signUp, login } = useAppStore();
+  const pathname = usePathname();
+  const router = useRouter();
   const [mode, setMode] = useState<"SIGN_UP" | "SIGN_IN">(initialMode);
   const [authMethod, setAuthMethod] = useState<"EMAIL" | "PHONE">("EMAIL");
 
@@ -257,6 +260,7 @@ export function AuthPortal({ initialMode = "SIGN_UP" }: { initialMode?: "SIGN_IN
                 setError(null);
                 setChallengeToken(null);
                 setOtpNotice(null);
+                if (pathname === "/signin") router.replace("/sign-up");
               }}
               className={`py-2 rounded-lg transition-all text-center ${
                 mode === "SIGN_UP"
@@ -273,6 +277,7 @@ export function AuthPortal({ initialMode = "SIGN_UP" }: { initialMode?: "SIGN_IN
                 setError(null);
                 setChallengeToken(null);
                 setOtpNotice(null);
+                if (pathname === "/sign-up") router.replace("/signin");
               }}
               className={`py-2 rounded-lg transition-all text-center ${
                 mode === "SIGN_IN"
