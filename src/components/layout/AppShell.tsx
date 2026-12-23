@@ -97,9 +97,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // User Journey Gate: allow Landing Page on "/" when unauthenticated; gate all other app routes
+  // User Journey Gate: allow Landing Page on "/", "/signin", and "/sign-up" when unauthenticated; gate all other app routes
   if (!isAuthenticated) {
-    if (pathname === "/") {
+    if (pathname === "/" || pathname === "/signin" || pathname === "/sign-up") {
       return <ErrorBoundary>{children}</ErrorBoundary>;
     }
     return <AuthPortal />;

@@ -14,19 +14,122 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  Phone,
+  KeyRound,
 } from "lucide-react";
 
-export function AuthPortal() {
+export function AuthPortal({ initialMode = "SIGN_UP" }: { initialMode?: "SIGN_IN" | "SIGN_UP" }) {
   const { signUp, login } = useAppStore();
-  const [mode, setMode] = useState<"SIGN_UP" | "SIGN_IN">("SIGN_UP");
+  const [mode, setMode] = useState<"SIGN_UP" | "SIGN_IN">(initialMode);
+  const [authMethod, setAuthMethod] = useState<"EMAIL" | "PHONE">("EMAIL");
 
   // Form fields
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [companyName, setCompanyName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [otp, setOtp] = useState("");
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [otpNotice, setOtpNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  const handleSendOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setOtpNotice(null);
+
+    if (mode === "SIGN_UP") {
+      if (!name.trim()) {
+        setError("Please enter your full name.");
+        return;
+      }
+      if (!companyName.trim()) {
+        setError("Please enter your company or organization name.");
+        return;
+      }
+    }
+    if (!phone.trim() || phone.replace(/[^\d]/g, "").length < 10) {
+      setError("Please enter a valid 10-digit mobile number (with country code, e.g. +91...).");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api/auth/otp/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: phone.trim(),
+          mode,
+          name: name.trim(),
+          companyName: companyName.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Failed to send verification OTP.");
+        setIsLoading(false);
+        return;
+      }
+      setChallengeToken(data.challengeToken);
+      setOtpNotice(
+        data.devOtpHint
+          ? `OTP sent to ${data.phone} (Dev mode test code: ${data.devOtpHint})`
+          : `6-digit verification OTP sent via SMS to ${data.phone}.`
+      );
+    } catch {
+      setError("Network error while sending OTP. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    if (!challengeToken || !otp.trim()) {
+      setError("Please enter the 6-digit OTP code.");
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api/auth/otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          challengeToken,
+          otp: otp.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setError(data.error || "Invalid or expired OTP.");
+        setIsLoading(false);
+        return;
+      }
+
+      if (mode === "SIGN_UP") {
+        signUp({
+          name: data.user?.name || name.trim(),
+          email: data.user?.email || phone.trim(),
+          companyName: companyName.trim() || "My Company",
+        });
+      } else {
+        login({
+          email: data.user?.email || phone.trim(),
+          name: data.user?.name || "User",
+        });
+      }
+      useAppStore.getState().fetchTenancyData();
+    } catch {
+      setError("Network error while verifying OTP. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,6 +255,8 @@ export function AuthPortal() {
               onClick={() => {
                 setMode("SIGN_UP");
                 setError(null);
+                setChallengeToken(null);
+                setOtpNotice(null);
               }}
               className={`py-2 rounded-lg transition-all text-center ${
                 mode === "SIGN_UP"
@@ -166,6 +271,8 @@ export function AuthPortal() {
               onClick={() => {
                 setMode("SIGN_IN");
                 setError(null);
+                setChallengeToken(null);
+                setOtpNotice(null);
               }}
               className={`py-2 rounded-lg transition-all text-center ${
                 mode === "SIGN_IN"
@@ -205,12 +312,179 @@ export function AuthPortal() {
           <div className="relative flex items-center py-1">
             <div className="flex-grow border-t border-slate-200 dark:border-white/10" />
             <span className="shrink mx-3 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-              or with email
+              or continue with
             </span>
             <div className="flex-grow border-t border-slate-200 dark:border-white/10" />
           </div>
 
-          {/* Form */}
+          {/* Auth Method Selector: Email vs Phone (SMS OTP) */}
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-950/80 border border-slate-200 dark:border-white/5 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMethod("EMAIL");
+                setError(null);
+                setOtpNotice(null);
+              }}
+              className={`py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                authMethod === "EMAIL"
+                  ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-bold"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              }`}
+            >
+              <Mail className="h-3.5 w-3.5" />
+              <span>Email</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMethod("PHONE");
+                setError(null);
+                setOtpNotice(null);
+              }}
+              className={`py-1.5 px-3 rounded-lg transition-all flex items-center justify-center gap-1.5 ${
+                authMethod === "PHONE"
+                  ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-bold"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              }`}
+            >
+              <Phone className="h-3.5 w-3.5" />
+              <span>Phone (SMS OTP)</span>
+            </button>
+          </div>
+
+          {authMethod === "PHONE" ? (
+            <form onSubmit={challengeToken ? handleVerifyOtp : handleSendOtp} className="space-y-4">
+              {otpNotice && (
+                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-medium flex items-start gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                  <span>{otpNotice}</span>
+                </div>
+              )}
+
+              {mode === "SIGN_UP" && !challengeToken && (
+                <>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Your Full Name
+                    </label>
+                    <div className="relative">
+                      <User className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Elena Rostova"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        disabled={isLoading}
+                        className="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-slate-50 dark:bg-slate-950 pl-10 pr-3 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-600 transition-colors disabled:opacity-60"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Company / Organization Name
+                    </label>
+                    <div className="relative">
+                      <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Aivon Global Brands"
+                        value={companyName}
+                        onChange={(e) => setCompanyName(e.target.value)}
+                        disabled={isLoading}
+                        className="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-slate-50 dark:bg-slate-950 pl-10 pr-3 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-600 transition-colors disabled:opacity-60"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  Mobile Number (with Country Code)
+                </label>
+                <div className="relative">
+                  <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                  <input
+                    type="tel"
+                    required
+                    placeholder="+91 98765 43210"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    disabled={isLoading || Boolean(challengeToken)}
+                    className="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-slate-50 dark:bg-slate-950 pl-10 pr-3 py-2.5 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-600 transition-colors disabled:opacity-60"
+                  />
+                </div>
+              </div>
+
+              {challengeToken && (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      6-Digit SMS OTP
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChallengeToken(null);
+                        setOtp("");
+                        setOtpNotice(null);
+                        setError(null);
+                      }}
+                      className="text-[11px] text-blue-600 hover:underline cursor-pointer"
+                    >
+                      Change number
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      placeholder="Enter 6-digit OTP"
+                      value={otp}
+                      onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      disabled={isLoading}
+                      className="w-full rounded-xl border border-slate-300 dark:border-white/10 bg-slate-50 dark:bg-slate-950 pl-10 pr-3 py-2.5 text-xs sm:text-sm tracking-widest font-mono text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-blue-600 transition-colors disabled:opacity-60"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                variant="brand"
+                disabled={isLoading}
+                className="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 !text-white font-bold py-3 px-4 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 mt-3 disabled:opacity-60 disabled:cursor-not-allowed select-none cursor-pointer"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin !text-white" />
+                    <span className="!text-white font-bold text-sm">
+                      {challengeToken ? "Verifying OTP..." : "Sending SMS OTP..."}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="!text-white font-bold text-sm">
+                      {challengeToken
+                        ? mode === "SIGN_UP"
+                          ? "Verify OTP & Create Account"
+                          : "Verify OTP & Sign In"
+                        : "Send Verification OTP"}
+                    </span>
+                    <ArrowRight className="h-4 w-4 !text-white stroke-[2.5]" />
+                  </>
+                )}
+              </Button>
+            </form>
+          ) : (
+          /* Email Form */
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === "SIGN_UP" && (
               <>
@@ -316,6 +590,7 @@ export function AuthPortal() {
               )}
             </Button>
           </form>
+          )}
         </div>
 
         {/* Enterprise Security Badges Footer */}

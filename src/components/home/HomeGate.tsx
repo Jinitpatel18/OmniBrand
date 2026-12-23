@@ -20,6 +20,7 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { AuthPortal } from "@/components/auth/AuthPortal";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { useAppStore } from "@/store";
@@ -37,6 +38,8 @@ export function HomeGate() {
   const { isAuthenticated } = useAppStore();
   const [mounted, setMounted] = useState(false);
   const [showAuth, setShowAuth] = useState(false);
+  const [authMode, setAuthMode] = useState<"SIGN_IN" | "SIGN_UP">("SIGN_UP");
+  const router = useRouter();
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -55,7 +58,7 @@ export function HomeGate() {
         >
           ← Back to Home
         </button>
-        <AuthPortal />
+        <AuthPortal initialMode={authMode} />
       </div>
     );
   }
@@ -63,8 +66,8 @@ export function HomeGate() {
   return (
     <>
       <LandingPage
-        onGetStarted={() => setShowAuth(true)}
-        onViewDemo={() => setShowAuth(true)}
+        onGetStarted={() => router.push("/sign-up")}
+        onViewDemo={() => router.push("/signin")}
       />
       <ChatBot />
     </>
