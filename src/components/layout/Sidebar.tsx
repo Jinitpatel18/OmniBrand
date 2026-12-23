@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAppStore } from "@/store";
 import { cn } from "@/lib/utils";
+import { BrandMark } from "@/components/brand/BrandMark";
 import {
   Palette,
   Share2,
@@ -19,7 +20,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Settings,
-  ShieldCheck,
   X,
 } from "lucide-react";
 
@@ -144,11 +144,7 @@ export function Sidebar() {
             className="flex items-center gap-2.5 overflow-hidden group"
             onClick={() => setMobileMenuOpen(false)}
           >
-            <div className="h-9 w-9 rounded-xl bg-[linear-gradient(135deg,#8b5cf6,#ff2d95_55%,#ffb84d)] p-0.5 shadow-[0_10px_28px_-8px_rgba(255,45,149,0.8)] flex-shrink-0 flex items-center justify-center transition-transform group-hover:scale-105">
-              <div className="h-full w-full rounded-[10px] bg-white dark:bg-[#0b0a1c] flex items-center justify-center">
-                <ShieldCheck className="h-5 w-5 text-[#7c3aed] dark:text-[#c4b5fd]" />
-              </div>
-            </div>
+            <BrandMark className="h-9 w-9 transition-transform group-hover:scale-105" />
             {(!sidebarCollapsed || mobileMenuOpen) && (
               <div className="flex flex-col">
                 <span className="font-bold text-sm tracking-tight text-slate-900 dark:text-[#f6f3ff] flex items-center gap-1.5">

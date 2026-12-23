@@ -1,1 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#12355B"/><text x="32" y="42" font-family="Arial, sans-serif" font-size="28" font-weight="bold" fill="#ffffff" text-anchor="middle">OB</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1033"/>
+      <stop offset="0.55" stop-color="#1e1b4b"/>
+      <stop offset="1" stop-color="#3b1d8f"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#8b5cf6" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="0.5" stop-color="#a78bfa"/>
+      <stop offset="1" stop-color="#f472b6"/>
+    </linearGradient>
+    <radialGradient id="orb" cx="0.35" cy="0.3" r="0.85">
+      <stop offset="0" stop-color="#93c5fd"/>
+      <stop offset="0.5" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#0f766e"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
+  <circle cx="32" cy="32" r="30" fill="url(#glow)"/>
+  <g>
+    <animateTransform attributeName="transform" type="rotate" from="0 32 32" to="360 32 32" dur="6s" repeatCount="indefinite"/>
+    <circle cx="32" cy="32" r="14" fill="none" stroke="url(#ring)" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="66 22"/>
+  </g>
+  <g>
+    <animateTransform attributeName="transform" type="rotate" from="0 32 32" to="360 32 32" dur="3.6s" repeatCount="indefinite"/>
+    <circle cx="32" cy="11" r="3" fill="#22d3ee"/>
+  </g>
+  <g>
+    <animateTransform attributeName="transform" type="rotate" from="120 32 32" to="480 32 32" dur="5.4s" repeatCount="indefinite"/>
+    <circle cx="32" cy="11" r="2.6" fill="#f472b6"/>
+  </g>
+  <g>
+    <animateTransform attributeName="transform" type="rotate" from="240 32 32" to="600 32 32" dur="7.2s" repeatCount="indefinite"/>
+    <circle cx="32" cy="11" r="2.6" fill="#a78bfa"/>
+  </g>
+  <circle cx="32" cy="32" r="6.6" fill="url(#orb)" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1"/>
+  <ellipse cx="30" cy="29.6" rx="2.2" ry="1.4" fill="#ffffff" opacity="0.5" transform="rotate(-30 30 29.6)"/>
+</svg>

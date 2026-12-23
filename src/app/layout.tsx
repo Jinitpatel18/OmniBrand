@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { AppShell } from "@/components/layout/AppShell";
+import { AnimatedFavicon } from "@/components/layout/AnimatedFavicon";
 import { CONTACT_EMAIL } from "@/lib/landing/project-data";
 import { SITE_URL } from "@/lib/site-url";
 
@@ -96,6 +97,14 @@ export default function RootLayout({
           // eslint-disable-next-line react/no-danger
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
+        <AnimatedFavicon />
+        {/* PWA Service Worker registration */}
+        {process.env.NEXT_PUBLIC_ENABLE_PWA === "true" && (
+          <Script
+            strategy="afterInteractive"
+            src="/sw.js"
+          />
+        )}
         <AppShell>{children}</AppShell>
         {/* Landing analytics — no-ops until IDs are set in .env (docs/landing-analytics.md) */}
         {GA4_ID ? (
