@@ -29,6 +29,7 @@ interface AgentDetailModalProps {
   onClose: () => void;
   onUpdateMode: (agentId: string, mode: AgentMode) => void;
   onUpdateSpendCap: (agentId: string, cap: number) => void;
+  onRunAgent?: (agentId: string, input: string) => void;
 }
 
 type DetailTab = "CONFIGURATION" | "ACTIVITY_LOG" | "DECISIONS" | "GUARDRAILS";
@@ -39,6 +40,7 @@ export function AgentDetailModal({
   onClose,
   onUpdateMode,
   onUpdateSpendCap,
+  onRunAgent,
 }: AgentDetailModalProps) {
   const [activeTab, setActiveTab] = useState<DetailTab>("DECISIONS");
   const [logFilter, setLogFilter] = useState<string>("ALL");

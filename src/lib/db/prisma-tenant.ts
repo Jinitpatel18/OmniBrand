@@ -41,6 +41,9 @@ export const TENANT_SCOPED_MODELS = new Set([
   "AuditLog",
   "ApiCredential",
   "MediaAsset",
+  "Agent",
+  "AgentRun",
+  "AgentEscalation",
   "PublishJob",
   "Template",
 ]);

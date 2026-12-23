@@ -1,14 +1,10 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { useAppStore } from "@/store";
 import { PanelLoader } from "@/components/ui/panel-loader";
-import {
-  MOCK_AGENTS,
-  MOCK_AGENT_RUNS,
-  MOCK_ESCALATIONS,
-} from "@/lib/mock-data/ai-agents";
+
 import {
   AgentItem,
   AgentRunItem,
@@ -52,44 +48,104 @@ import {
 type AgentCentreTab = "ROSTER" | "ESCALATIONS" | "ACTIVITY";
 
 export default function AiAgentCentrePage() {
-  const { brands, activeBrandId } = useAppStore();
+  const { brands, activeBrandId, currentUser } = useAppStore();
   const activeBrand = brands.find((b) => b.id === activeBrandId) || brands[0];
+  const resolverName = currentUser?.name || "Elena Rostova";
 
-  const [agents, setAgents] = useState<AgentItem[]>(MOCK_AGENTS);
-  const [runs, setRuns] = useState<AgentRunItem[]>(MOCK_AGENT_RUNS);
-  const [escalations, setEscalations] = useState<AgentEscalationItem[]>(MOCK_ESCALATIONS);
+  const [agents, setAgents] = useState<AgentItem[]>([]);
+  const [runs, setRuns] = useState<AgentRunItem[]>([]);
+  const [escalations, setEscalations] = useState<AgentEscalationItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<AgentCentreTab>("ROSTER");
   const [selectedAgent, setSelectedAgent] = useState<AgentItem | null>(null);
   const [actionAlert, setActionAlert] = useState<string | null>(null);
 
+  const fetchAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      setError(null);
+      const [aRes, rRes, eRes] = await Promise.all([
+        fetch("/api/ai-agents"),
+        fetch("/api/ai-agents/runs"),
+        fetch("/api/ai-agents/escalations"),
+      ]);
+      if (!aRes.ok || !rRes.ok || !eRes.ok) {
+        setError("Failed to load agent centre data. Please retry.");
+      }
+      if (aRes.ok) {
+        const d = await aRes.json();
+        setAgents(d.agents || []);
+      }
+      if (rRes.ok) {
+        const d = await rRes.json();
+        setRuns(d.runs || []);
+      }
+      if (eRes.ok) {
+        const d = await eRes.json();
+        setEscalations(d.escalations || []);
+      }
+    } catch (err) {
+      console.warn("Failed to fetch agent centre data", err);
+      setError("Network error while loading agent centre data.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchAll();
+  }, [fetchAll]);
+
+  // Filter agents applicable to the active brand
+  const brandAgents = useMemo(() => {
+    if (!activeBrandId) return agents;
+    return agents.filter(
+      (a) => !a.brandScope || a.brandScope.length === 0 || a.brandScope.includes(activeBrandId)
+    );
+  }, [agents, activeBrandId]);
+
+  // IDs of agents visible for the active brand
+  const visibleAgentIds = useMemo(() => new Set(brandAgents.map((a) => a.id)), [brandAgents]);
+
+  // Runs and escalations filtered to visible agents
+  const brandRuns = useMemo(() => runs.filter((r) => visibleAgentIds.has(r.agentId)), [runs, visibleAgentIds]);
+  const brandEscalations = useMemo(
+    () => escalations.filter((e) => visibleAgentIds.has(e.agentId)),
+    [escalations, visibleAgentIds]
+  );
+
   // Check which agents have reached their spend cap
   const cappedAgents = useMemo(() => {
-    return agents.filter((a) => a.spendToday >= a.spendCapDaily);
-  }, [agents]);
+    return brandAgents.filter((a) => a.spendToday >= a.spendCapDaily);
+  }, [brandAgents]);
 
   // Total daily credit spend across all agents
   const totalDailyCredits = useMemo(() => {
-    return agents.reduce((sum, a) => sum + a.spendToday, 0);
-  }, [agents]);
+    return brandAgents.reduce((sum, a) => sum + a.spendToday, 0);
+  }, [brandAgents]);
 
   const totalDailyRuns = useMemo(() => {
-    return agents.reduce((sum, a) => sum + a.runsToday, 0);
-  }, [agents]);
+    return brandAgents.reduce((sum, a) => sum + a.runsToday, 0);
+  }, [brandAgents]);
 
   // Handlers
-  const handleUpdateMode = (agentId: string, mode: AgentMode) => {
-    setAgents((prev) =>
-      prev.map((a) => {
-        if (a.id === agentId) {
-          return { ...a, mode, updatedAt: new Date().toISOString() };
-        }
-        return a;
-      })
-    );
-
+  const handleUpdateMode = async (agentId: string, mode: AgentMode) => {
     const targetAgent = agents.find((a) => a.id === agentId);
+    setAgents((prev) =>
+      prev.map((a) => (a.id === agentId ? { ...a, mode, updatedAt: new Date().toISOString() } : a))
+    );
+    try {
+      await fetch("/api/ai-agents", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: agentId, mode, updatedAt: new Date().toISOString() }),
+      });
+    } catch (err) {
+      console.warn("Failed to update agent mode", err);
+    }
+
     if (mode === "HUMAN_ONLY" && targetAgent) {
-      // Invariant: switching to HUMAN_ONLY routes next action to Escalation Inbox
       const newEscalation: AgentEscalationItem = {
         id: `esc-auto-${Date.now().toString().slice(-4)}`,
         workspaceId: targetAgent.workspaceId,
@@ -105,10 +161,17 @@ export default function AiAgentCentrePage() {
         slaMinutesRemaining: 60,
         createdAt: new Date().toISOString(),
       };
-      setEscalations([newEscalation, ...escalations]);
-      setActionAlert(
-        `✓ ${targetAgent.name} switched to HUMAN_ONLY. Next action queued in Escalation Inbox.`
-      );
+      setEscalations((prev) => [newEscalation, ...prev]);
+      try {
+        await fetch("/api/ai-agents/escalations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(newEscalation),
+        });
+      } catch (err) {
+        console.warn("Failed to create escalation", err);
+      }
+      setActionAlert(`✓ ${targetAgent.name} switched to HUMAN_ONLY. Next action queued in Escalation Inbox.`);
       setTimeout(() => setActionAlert(null), 5000);
     } else {
       setActionAlert(`Updated ${targetAgent?.name} mode to ${mode}.`);
@@ -116,106 +179,174 @@ export default function AiAgentCentrePage() {
     }
   };
 
-  const handleToggleStatus = (agentId: string) => {
+  const handleToggleStatus = async (agentId: string) => {
+    let nextStatus: AgentStatus = "ACTIVE";
     setAgents((prev) =>
       prev.map((a) => {
         if (a.id === agentId) {
-          const nextStatus: AgentStatus = a.status === "ACTIVE" ? "PAUSED" : "ACTIVE";
+          nextStatus = a.status === "ACTIVE" ? "PAUSED" : "ACTIVE";
           return { ...a, status: nextStatus, updatedAt: new Date().toISOString() };
         }
         return a;
       })
     );
+    try {
+      await fetch("/api/ai-agents", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: agentId, status: nextStatus, updatedAt: new Date().toISOString() }),
+      });
+    } catch (err) {
+      console.warn("Failed to toggle agent status", err);
+    }
   };
 
-  const handleUpdateSpendCap = (agentId: string, cap: number) => {
+  const handleUpdateSpendCap = async (agentId: string, cap: number) => {
+    setAgents((prev) =>
+      prev.map((a) => (a.id === agentId ? { ...a, spendCapDaily: cap, updatedAt: new Date().toISOString() } : a))
+    );
+    try {
+      await fetch("/api/ai-agents", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: agentId, spendCapDaily: cap, updatedAt: new Date().toISOString() }),
+      });
+    } catch (err) {
+      console.warn("Failed to update spend cap", err);
+    }
+  };
+
+  const handleIncreaseCap = async (agentId: string) => {
+    let newCap = 0;
     setAgents((prev) =>
       prev.map((a) => {
         if (a.id === agentId) {
-          return { ...a, spendCapDaily: cap, updatedAt: new Date().toISOString() };
+          newCap = a.spendCapDaily + 2500;
+          return { ...a, spendCapDaily: newCap, status: "ACTIVE", updatedAt: new Date().toISOString() };
         }
         return a;
       })
     );
-  };
-
-  const handleIncreaseCap = (agentId: string) => {
-    setAgents((prev) =>
-      prev.map((a) => {
-        if (a.id === agentId) {
-          const newCap = a.spendCapDaily + 2500;
-          return {
-            ...a,
-            spendCapDaily: newCap,
-            status: "ACTIVE",
-            updatedAt: new Date().toISOString(),
-          };
-        }
-        return a;
-      })
-    );
+    try {
+      await fetch("/api/ai-agents", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: agentId, spendCapDaily: newCap, status: "ACTIVE", updatedAt: new Date().toISOString() }),
+      });
+    } catch (err) {
+      console.warn("Failed to increase cap", err);
+    }
     setActionAlert(`Increased daily spend cap by +2,500 credits. Agent re-activated.`);
     setTimeout(() => setActionAlert(null), 4000);
   };
 
   // Escalation actions
-  const handleApproveEscalation = (id: string) => {
+  const handleApproveEscalation = async (id: string) => {
     setEscalations((prev) =>
-      prev.map((e) => {
-        if (e.id === id) {
-          return {
-            ...e,
-            status: "APPROVED",
-            resolvedAt: new Date().toISOString(),
-            resolvedByName: "Elena Rostova",
-          };
-        }
-        return e;
-      })
+      prev.map((e) =>
+        e.id === id ? { ...e, status: "APPROVED", resolvedAt: new Date().toISOString(), resolvedByName: resolverName } : e
+      )
     );
+    try {
+      await fetch("/api/ai-agents/escalations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: "APPROVED", resolvedAt: new Date().toISOString(), resolvedByName: resolverName }),
+      });
+    } catch (err) {
+      console.warn("Failed to approve escalation", err);
+    }
     setActionAlert("Action approved and queued for immediate flight dispatch.");
     setTimeout(() => setActionAlert(null), 3000);
   };
 
-  const handleEditAndApproveEscalation = (id: string, editedAction: string) => {
+  const handleEditAndApproveEscalation = async (id: string, editedAction: string) => {
     setEscalations((prev) =>
-      prev.map((e) => {
-        if (e.id === id) {
-          return {
-            ...e,
-            status: "EDITED_APPROVED",
-            editedAction,
-            resolvedAt: new Date().toISOString(),
-            resolvedByName: "Elena Rostova",
-          };
-        }
-        return e;
-      })
+      prev.map((e) =>
+        e.id === id ? { ...e, status: "EDITED_APPROVED", editedAction, resolvedAt: new Date().toISOString(), resolvedByName: resolverName } : e
+      )
     );
+    try {
+      await fetch("/api/ai-agents/escalations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: "EDITED_APPROVED", editedAction, resolvedAt: new Date().toISOString(), resolvedByName: resolverName }),
+      });
+    } catch (err) {
+      console.warn("Failed to edit/approve escalation", err);
+    }
     setActionAlert("Action updated with editorial edits and authorized.");
     setTimeout(() => setActionAlert(null), 3000);
   };
 
-  const handleRejectEscalation = (id: string, reason: string) => {
+  const handleRejectEscalation = async (id: string, reason: string) => {
     setEscalations((prev) =>
-      prev.map((e) => {
-        if (e.id === id) {
-          return {
-            ...e,
-            status: "REJECTED",
-            rejectionReason: reason,
-            resolvedAt: new Date().toISOString(),
-            resolvedByName: "Elena Rostova",
-          };
-        }
-        return e;
-      })
+      prev.map((e) =>
+        e.id === id ? { ...e, status: "REJECTED", rejectionReason: reason, resolvedAt: new Date().toISOString(), resolvedByName: resolverName } : e
+      )
     );
+    try {
+      await fetch("/api/ai-agents/escalations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: "REJECTED", rejectionReason: reason, resolvedAt: new Date().toISOString(), resolvedByName: resolverName }),
+      });
+    } catch (err) {
+      console.warn("Failed to reject escalation", err);
+    }
     setActionAlert("Proposed action rejected and discarded.");
     setTimeout(() => setActionAlert(null), 3000);
   };
 
-  const pendingEscalationsCount = escalations.filter((e) => e.status === "PENDING").length;
+  // Run an agent via AI and persist the run
+  const handleRunAgent = async (agentId: string, input: string) => {
+    const targetAgent = agents.find((a) => a.id === agentId);
+    try {
+      const res = await fetch("/api/ai-agents/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ agentId, input }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setActionAlert(`Run failed: ${d?.title || d?.detail || res.status}`);
+        setTimeout(() => setActionAlert(null), 4000);
+        return;
+      }
+      const d = await res.json();
+      if (d.run) {
+        setRuns((prev) => [d.run, ...prev]);
+      }
+      // Refresh agent stats
+      const aRes = await fetch("/api/ai-agents");
+      if (aRes.ok) {
+        const ad = await aRes.json();
+        setAgents(ad.agents || []);
+      }
+      // Refresh escalations if a new one was created
+      const eRes = await fetch("/api/ai-agents/escalations");
+      if (eRes.ok) {
+        const ed = await eRes.json();
+        setEscalations(ed.escalations || []);
+      }
+      setActionAlert(`✓ ${targetAgent?.name || "Agent"} run completed.`);
+      setTimeout(() => setActionAlert(null), 4000);
+    } catch (err) {
+      console.warn("Failed to run agent", err);
+      setActionAlert("Failed to run agent.");
+      setTimeout(() => setActionAlert(null), 4000);
+    }
+  };
+
+  const pendingEscalationsCount = brandEscalations.filter((e) => e.status === "PENDING").length;
+
+  if (loading && agents.length === 0) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <div className="text-sm text-slate-400">Loading agent centre...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -240,7 +371,7 @@ export default function AiAgentCentrePage() {
         <div className="flex items-center gap-2 flex-wrap">
           <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/40 px-3 py-1.5 shadow-sm backdrop-blur-md">
             <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono font-semibold">ACTIVE FLEET</div>
-            <div className="text-xs font-bold text-slate-900 dark:text-white">9 Agents Configured</div>
+            <div className="text-xs font-bold text-slate-900 dark:text-white">{brandAgents.length} Agents Configured</div>
           </div>
           <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/40 px-3 py-1.5 shadow-sm backdrop-blur-md">
             <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono font-semibold">RUNS TODAY</div>
@@ -261,6 +392,20 @@ export default function AiAgentCentrePage() {
         onIncreaseCap={handleIncreaseCap}
         onOpenDetail={(a) => setSelectedAgent(a)}
       />
+
+      {/* Error Banner */}
+      {error && (
+        <div className="rounded-xl border border-red-500/40 bg-red-950/40 p-3 text-xs text-red-200 flex items-center gap-2">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={fetchAll}
+            className="ml-auto text-red-300 underline hover:text-red-100"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* Action Toast Alert */}
       {actionAlert && (
@@ -283,7 +428,7 @@ export default function AiAgentCentrePage() {
         >
           <Bot className="h-4 w-4" />
           <span>Agent Roster</span>
-          <span className="text-[10px] opacity-80 font-mono">9 Agents</span>
+          <span className="text-[10px] opacity-80 font-mono">{brandAgents.length} Agents</span>
         </button>
 
         <button
@@ -317,14 +462,14 @@ export default function AiAgentCentrePage() {
         >
           <Activity className="h-4 w-4" />
           <span>Global Telemetry Stream</span>
-          <span className="text-[10px] opacity-80 font-mono">60 Runs</span>
+          <span className="text-[10px] opacity-80 font-mono">{brandRuns.length} Runs</span>
         </button>
       </div>
 
       {/* TAB 1: AGENT ROSTER GRID (Exactly 9 Agents) */}
       {activeTab === "ROSTER" && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {agents.map((agent) => (
+          {brandAgents.map((agent) => (
             <AgentCard
               key={agent.id}
               agent={agent}
@@ -332,6 +477,7 @@ export default function AiAgentCentrePage() {
               onToggleStatus={handleToggleStatus}
               onUpdateSpendCap={handleUpdateSpendCap}
               onOpenDetail={(a) => setSelectedAgent(a)}
+              onRunAgent={handleRunAgent}
             />
           ))}
         </div>
@@ -340,7 +486,7 @@ export default function AiAgentCentrePage() {
       {/* TAB 2: ESCALATION INBOX */}
       {activeTab === "ESCALATIONS" && (
         <EscalationInbox
-          escalations={escalations}
+          escalations={brandEscalations}
           onApprove={handleApproveEscalation}
           onEditAndApprove={handleEditAndApproveEscalation}
           onReject={handleRejectEscalation}
@@ -365,7 +511,7 @@ export default function AiAgentCentrePage() {
           </div>
 
           <div className="space-y-3">
-            {runs.slice(0, 15).map((r) => (
+            {brandRuns.slice(0, 15).map((r) => (
               <div
                 key={r.id}
                 className="p-4 rounded-xl border border-white/5 bg-slate-950/60 hover:border-white/15 transition-all space-y-2 text-xs"
@@ -418,6 +564,7 @@ export default function AiAgentCentrePage() {
         onClose={() => setSelectedAgent(null)}
         onUpdateMode={handleUpdateMode}
         onUpdateSpendCap={handleUpdateSpendCap}
+        onRunAgent={handleRunAgent}
       />
     </div>
   );

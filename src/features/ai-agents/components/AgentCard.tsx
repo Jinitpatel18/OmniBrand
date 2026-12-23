@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { AgentItem, AgentMode, AgentStatus } from "@/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,7 @@ interface AgentCardProps {
   onToggleStatus: (agentId: string) => void;
   onUpdateSpendCap: (agentId: string, cap: number) => void;
   onOpenDetail: (agent: AgentItem) => void;
+  onRunAgent?: (agentId: string, input: string) => void;
 }
 
 const AGENT_ICONS: Record<string, React.ReactNode> = {
@@ -49,7 +50,10 @@ export function AgentCard({
   onToggleStatus,
   onUpdateSpendCap,
   onOpenDetail,
+  onRunAgent,
 }: AgentCardProps) {
+  const [runInput, setRunInput] = useState("");
+  const [running, setRunning] = useState(false);
   const isSpendCapReached = agent.spendToday >= agent.spendCapDaily;
   const isNearCap = !isSpendCapReached && agent.spendToday >= agent.spendCapDaily * 0.9;
   const isPaused = agent.status === "PAUSED";
@@ -217,6 +221,34 @@ export function AgentCard({
           </div>
         </div>
       </div>
+
+      {/* Run Agent Input */}
+      {onRunAgent && agent.status === "ACTIVE" && !isSpendCapReached && (
+        <div className="pt-3 border-t border-white/10 mt-3 space-y-2">
+          <input
+            type="text"
+            value={runInput}
+            onChange={(e) => setRunInput(e.target.value)}
+            placeholder="Enter a task for this agent..."
+            className="w-full bg-slate-950 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-[var(--brand-primary)]"
+          />
+          <Button
+            size="sm"
+            disabled={running || !runInput.trim()}
+            onClick={async () => {
+              if (!runInput.trim()) return;
+              setRunning(true);
+              await onRunAgent(agent.id, runInput.trim());
+              setRunInput("");
+              setRunning(false);
+            }}
+            className="w-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/90 text-white text-xs flex items-center justify-center gap-1.5"
+          >
+            <Zap className="h-3.5 w-3.5" />
+            <span>{running ? "Running..." : "Run Agent"}</span>
+          </Button>
+        </div>
+      )}
 
       {/* Card Footer: Detail Button */}
       <div className="pt-4 border-t border-white/10 mt-4">

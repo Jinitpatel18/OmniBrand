@@ -128,6 +128,7 @@ const USER_WORKSPACE_ROLES: Record<string, Record<string, MemberRole>> = {
   "usr-admin-01": {
     "ws-prod-01": "OWNER",
     "ws-dev-01": "ADMIN",
+    "ws-default": "OWNER",
   },
   "usr-creator-02": {
     "ws-prod-01": "CREATOR",
