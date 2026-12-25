@@ -26,6 +26,12 @@ export async function GET(req: NextRequest) {
     const context = await resolveRequestContext(req);
     await requirePermission(context.userId, context.workspaceId, "campaign:publish");
 
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (!UUID_RE.test(context.workspaceId)) {
+      const { appUrl } = getMetaConfig();
+      return NextResponse.redirect(`${appUrl}/social-hub?meta_error=sign_in_required`);
+    }
+
     const rawPlatform = (req.nextUrl.searchParams.get("platform") || "BOTH").toUpperCase();
     const platform: MetaOAuthState["platform"] =
       rawPlatform === "FACEBOOK" || rawPlatform === "INSTAGRAM" ? rawPlatform : "BOTH";

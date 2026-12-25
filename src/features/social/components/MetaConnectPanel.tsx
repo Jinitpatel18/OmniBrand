@@ -58,6 +58,10 @@ export function MetaConnectPanel() {
         setError(
           "No Facebook Pages were granted. Click 'Connect Meta accounts' -> click 'Edit settings' in the Facebook popup -> select your Page (e.g. OmniBrand Test) & Instagram account, then Continue."
         );
+      } else if (err === "sign_in_required") {
+        setError(
+          "Please sign in with your real account (/signin) before connecting Meta. Local dev fallback workspace (ws-prod-01) cannot store live OAuth tokens."
+        );
       } else {
         setError(`Meta connection failed (${err}). See docs/meta-setup-guide.md.`);
       }

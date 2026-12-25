@@ -12,6 +12,9 @@ export const runtime = "nodejs";
 export async function GET(req: NextRequest) {
   try {
     const context = await resolveRequestContext(req);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(context.workspaceId)) {
+      return NextResponse.json({ success: true, accounts: [] });
+    }
     const supabaseAdmin = createAdminClient();
     const { data: accounts, error } = await supabaseAdmin
       .from("social_accounts")
