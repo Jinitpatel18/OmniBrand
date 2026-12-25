@@ -29,12 +29,9 @@ export function MetaConnectPanel() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!activeWorkspaceId) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/meta/accounts?workspaceId=${encodeURIComponent(activeWorkspaceId)}`, {
-        headers: { "x-workspace-id": activeWorkspaceId },
-      });
+      const res = await fetch(`/api/meta/accounts`, { cache: "no-store" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not load Meta accounts");
       setAccounts(data.accounts ?? []);
@@ -44,7 +41,7 @@ export function MetaConnectPanel() {
     } finally {
       setLoading(false);
     }
-  }, [activeWorkspaceId]);
+  }, []);
 
   useEffect(() => {
     load();
@@ -71,22 +68,20 @@ export function MetaConnectPanel() {
   }, []);
 
   async function disconnect(id: string) {
-    if (!activeWorkspaceId) return;
     const res = await fetch(`/api/meta/accounts?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
-      headers: { "x-workspace-id": activeWorkspaceId },
     });
     if (res.ok) load();
   }
 
   async function testPublish(platform: "FACEBOOK" | "INSTAGRAM") {
-    if (!activeWorkspaceId || !caption.trim()) return;
+    if (!caption.trim()) return;
     setPublishing(platform);
     setNotice(null);
     try {
       const res = await fetch(`/api/meta/publish`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-workspace-id": activeWorkspaceId },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ platform, caption: caption.trim() }),
       });
       const data = await res.json().catch(() => ({}));
@@ -103,8 +98,7 @@ export function MetaConnectPanel() {
     }
   }
 
-  const isUuidWs = Boolean(activeWorkspaceId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeWorkspaceId));
-  const ws = isUuidWs && activeWorkspaceId ? `&workspaceId=${encodeURIComponent(activeWorkspaceId)}` : "";
+  const ws = "";
 
   return (
     <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">

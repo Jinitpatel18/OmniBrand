@@ -105,9 +105,8 @@ export default function SocialHubPage() {
   const [metaAccounts, setMetaAccounts] = useState<SocialAccount[]>([]);
 
   const fetchMetaAccounts = useCallback(async () => {
-    if (!activeWorkspaceId) return;
     try {
-      const res = await fetch(`/api/meta/accounts?workspaceId=${encodeURIComponent(activeWorkspaceId)}`);
+      const res = await fetch(`/api/meta/accounts`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
       if (!data?.success || !Array.isArray(data.accounts)) return;
@@ -173,10 +172,8 @@ export default function SocialHubPage() {
   const handleConnectSinglePlatform = (connector: typeof PLATFORM_CONNECTORS[0]) => {
     if (connector.platform === "FACEBOOK" || connector.platform === "INSTAGRAM") {
       setConnectingPlatform(connector.platform);
-      const isUuidWs = Boolean(activeWorkspaceId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeWorkspaceId));
       const qs = new URLSearchParams({
         platform: connector.platform,
-        ...(isUuidWs && activeWorkspaceId ? { workspaceId: activeWorkspaceId } : {}),
       });
       window.location.href = `/api/meta/connect?${qs.toString()}`;
       return;

@@ -702,13 +702,16 @@ export const useAppStore = create<AppStore>()(
               set({ organization: tenancyRes.organization });
             }
             if (Array.isArray(tenancyRes.workspaces) && tenancyRes.workspaces.length > 0) {
-              set((state) => ({
-                workspaces: tenancyRes.workspaces,
-                activeWorkspaceId:
-                  state.activeWorkspaceId && uuidRe.test(state.activeWorkspaceId)
-                    ? state.activeWorkspaceId
-                    : tenancyRes.workspaces[0].id,
-              }));
+              set((state) => {
+                const belongsToUser =
+                  state.activeWorkspaceId &&
+                  uuidRe.test(state.activeWorkspaceId) &&
+                  tenancyRes.workspaces.some((w: any) => w.id === state.activeWorkspaceId);
+                return {
+                  workspaces: tenancyRes.workspaces,
+                  activeWorkspaceId: belongsToUser ? state.activeWorkspaceId : tenancyRes.workspaces[0].id,
+                };
+              });
             }
           }
 
