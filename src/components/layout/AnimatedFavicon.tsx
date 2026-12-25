@@ -108,11 +108,12 @@ export function AnimatedFavicon() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    // Replace existing icon links with one animated PNG link.
-    document.head.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]').forEach((el) => el.remove());
+    // Create our own dedicated animated icon link without removing React-managed
+    // <link rel="icon"> nodes (removing React-owned head nodes causes removeChild(null) on navigation).
     const link = document.createElement("link");
     link.rel = "icon";
     link.type = "image/png";
+    link.setAttribute("data-animated-favicon", "true");
     document.head.appendChild(link);
 
     let raf = 0;
@@ -131,7 +132,7 @@ export function AnimatedFavicon() {
 
     return () => {
       cancelAnimationFrame(raf);
-      link.remove();
+      link.parentNode?.removeChild(link);
     };
   }, []);
 
