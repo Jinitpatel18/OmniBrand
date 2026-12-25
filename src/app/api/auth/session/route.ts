@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient, isSupabaseConfiguredServer } from "@/lib/supabase/server";
-import { getSession } from "@/lib/auth/session";
+import { getSession, setSessionCookie } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveTenantFromMemberships } from "@/lib/auth/tenant-resolution";
 
@@ -21,6 +21,19 @@ export async function GET(req: NextRequest) {
           tenant = await resolveTenantFromMemberships(createAdminClient(), session.user.id);
         } catch {
           tenant = null;
+        }
+        if (tenant?.workspaceId && tenant?.organizationId) {
+          const existingLocal = await getSession().catch(() => null);
+          if (!existingLocal || existingLocal.workspaceId !== tenant.workspaceId) {
+            await setSessionCookie({
+              userId: session.user.id,
+              email: session.user.email || "",
+              name: session.user.user_metadata?.name || session.user.email?.split("@")[0] || "User",
+              organizationId: tenant.organizationId,
+              workspaceId: tenant.workspaceId,
+              role: tenant.role,
+            }).catch(() => undefined);
+          }
         }
         return NextResponse.json({
           authenticated: true,

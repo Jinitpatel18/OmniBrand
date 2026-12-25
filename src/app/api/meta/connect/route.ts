@@ -3,6 +3,9 @@ import { resolveRequestContext } from "@/lib/context/request-context";
 import { requirePermission } from "@/lib/auth/rbac";
 import { getMetaConfig, isMetaConfigured } from "@/lib/env";
 import { createMetaOAuthState, META_OAUTH_SCOPES, type MetaOAuthState } from "@/lib/meta/oauth-state";
+import { createServerSupabaseClient, isSupabaseConfiguredServer } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { resolveTenantFromMemberships } from "@/lib/auth/tenant-resolution";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -24,22 +27,41 @@ export async function GET(req: NextRequest) {
     }
 
     const context = await resolveRequestContext(req);
-    await requirePermission(context.userId, context.workspaceId, "campaign:publish");
-
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    if (!UUID_RE.test(context.workspaceId)) {
+
+    let workspaceId = context.workspaceId;
+    let userId = context.userId;
+    let organizationId = context.organizationId;
+
+    // Fallback: if middleware hit dev default (non-UUID) while Supabase Auth cookie is valid, resolve real tenant UUID
+    if (!UUID_RE.test(workspaceId) && isSupabaseConfiguredServer()) {
+      const supabase = createServerSupabaseClient();
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        const tenant = await resolveTenantFromMemberships(createAdminClient(), session.user.id).catch(() => null);
+        if (tenant?.workspaceId && tenant?.organizationId) {
+          userId = session.user.id;
+          workspaceId = tenant.workspaceId;
+          organizationId = tenant.organizationId;
+        }
+      }
+    }
+
+    if (!UUID_RE.test(workspaceId)) {
       const { appUrl } = getMetaConfig();
       return NextResponse.redirect(`${appUrl}/social-hub?meta_error=sign_in_required`);
     }
+
+    await requirePermission(userId, workspaceId, "campaign:publish");
 
     const rawPlatform = (req.nextUrl.searchParams.get("platform") || "BOTH").toUpperCase();
     const platform: MetaOAuthState["platform"] =
       rawPlatform === "FACEBOOK" || rawPlatform === "INSTAGRAM" ? rawPlatform : "BOTH";
 
     const state = createMetaOAuthState({
-      workspaceId: context.workspaceId,
-      userId: context.userId,
-      organizationId: context.organizationId,
+      workspaceId,
+      userId,
+      organizationId,
       platform,
     });
 
