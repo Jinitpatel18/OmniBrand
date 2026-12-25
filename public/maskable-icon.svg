@@ -1,0 +1,5 @@
+<!-- Generated maskable icon for PWA -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" class="c-pointer">
+  <rect x="24" y="24" width="208" height="208" rx="48" fill="#3b82f6"/>
+  <path d="M128 56l-16-16h96l-16 16H128zm0 48l-16-16h96l-16 16H128zm0 96l-16-16h96l-16 16H128Z" fill="#fff"/>
+</svg>

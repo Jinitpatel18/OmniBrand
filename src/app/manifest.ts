@@ -22,6 +22,18 @@ export default function manifest(): MetadataRoute.Manifest {
         type: "image/svg+xml",
         purpose: "any",
       },
+      {
+        src: "/favicon.svg",
+        sizes: "180x180",
+        type: "image/svg+xml",
+        purpose: "any",
+      },
+      {
+        src: "/maskable-icon.svg",
+        sizes: "512x512",
+        type: "image/svg+xml",
+        purpose: "maskable",
+      },
     ],
   };
 }

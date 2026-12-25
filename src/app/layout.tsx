@@ -89,6 +89,9 @@ export default function RootLayout({
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
         />
+        {/* PWA icons for iOS and Android */}
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <link rel="manifest" href="/manifest.webmanifest" />
       </head>
       <body className="antialiased bg-slate-50 text-slate-900 dark:bg-[#060913] dark:text-slate-100 min-h-screen">
         {/* Structured data for search engines (P1 SEO) */}
@@ -99,12 +102,22 @@ export default function RootLayout({
         />
         <AnimatedFavicon />
         {/* PWA Service Worker registration */}
-        {process.env.NEXT_PUBLIC_ENABLE_PWA === "true" && (
-          <Script
-            strategy="afterInteractive"
-            src="/sw.js"
-          />
-        )}
+        <Script
+          id="sw-registration"
+          strategy="afterInteractive"
+        >
+          {`
+            if ('serviceWorker' in navigator) {
+              window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js').then(function(reg) {
+                  console.log('Service Worker registered', reg);
+                }).catch(function(err) {
+                  console.log('Service Worker registration failed', err);
+                });
+              });
+            }
+          `}
+        </Script>
         <AppShell>{children}</AppShell>
         {/* Landing analytics — no-ops until IDs are set in .env (docs/landing-analytics.md) */}
         {GA4_ID ? (
