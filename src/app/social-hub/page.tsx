@@ -34,7 +34,14 @@ const MetaConnectPanel = dynamic(
   () => import("@/features/social/components/MetaConnectPanel").then((m) => m.MetaConnectPanel),
   { ssr: false, loading: () => <PanelLoader /> }
 );
-import { Heart, Layers } from "lucide-react";
+const ShortsSplitterStudio = dynamic(
+  () =>
+    import("@/features/social/components/ShortsSplitterStudio").then(
+      (m) => m.ShortsSplitterStudio
+    ),
+  { ssr: false, loading: () => <PanelLoader /> }
+);
+import { Heart, Layers, Scissors } from "lucide-react";
 
 const PLATFORM_CONNECTORS: Array<{
   platform: Platform;
@@ -84,6 +91,14 @@ const PLATFORM_CONNECTORS: Array<{
     color: "#BD081C",
     defaultCapabilities: ["PUBLISH", "READ"],
   },
+  {
+    platform: "YOUTUBE",
+    name: "YouTube Channel & Shorts",
+    badge: "YouTube Data API v3",
+    description: "Upload 9:16 YouTube Shorts and full videos directly to your YouTube channel.",
+    color: "#FF0000",
+    defaultCapabilities: ["PUBLISH", "READ"],
+  },
 ];
 
 export default function SocialHubPage() {
@@ -101,26 +116,65 @@ export default function SocialHubPage() {
   const [connectingPlatform, setConnectingPlatform] = useState<Platform | null>(null);
   const [syncStatusMsg, setSyncStatusMsg] = useState<string | null>(null);
   const [showNotice, setShowNotice] = useState(true);
-  const [subTab, setSubTab] = useState<"ACCOUNTS" | "ENGAGEMENT_FEED">("ACCOUNTS");
+  const [subTab, setSubTab] = useState<"ACCOUNTS" | "ENGAGEMENT_FEED" | "SHORTS_SPLITTER">("ACCOUNTS");
   const [metaAccounts, setMetaAccounts] = useState<SocialAccount[]>([]);
 
   const fetchMetaAccounts = useCallback(async () => {
     try {
-      const res = await fetch(`/api/meta/accounts`, { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (!data?.success || !Array.isArray(data.accounts)) return;
+      const [metaRes, linkedinRes, youtubeRes] = await Promise.all([
+        fetch(`/api/meta/accounts`, { cache: "no-store" }),
+        fetch(`/api/linkedin/accounts`, { cache: "no-store" }),
+        fetch(`/api/youtube/accounts`, { cache: "no-store" }),
+      ]);
 
-      const mapped: SocialAccount[] = data.accounts
+      const rawAccounts: any[] = [];
+      if (metaRes.ok) {
+        const metaData = await metaRes.json();
+        if (metaData?.success && Array.isArray(metaData.accounts)) {
+          rawAccounts.push(...metaData.accounts);
+        }
+      }
+      if (linkedinRes.ok) {
+        const liData = await linkedinRes.json();
+        if (liData?.success && Array.isArray(liData.accounts)) {
+          rawAccounts.push(...liData.accounts);
+        }
+      }
+      if (youtubeRes.ok) {
+        const ytData = await youtubeRes.json();
+        if (ytData?.success && Array.isArray(ytData.accounts)) {
+          rawAccounts.push(...ytData.accounts);
+        }
+      }
+
+      const mapped: SocialAccount[] = rawAccounts
         .filter((a: any) => a.status === "CONNECTED")
         .map((a: any) => {
-          const platform = (a.platform === "INSTAGRAM" ? "INSTAGRAM" : "FACEBOOK") as Platform;
-          const displayName = a.page_name || a.username || `${platform} Page`;
+          const rawPlatform = String(a.platform || "").toUpperCase();
+          const platform: Platform =
+            rawPlatform === "INSTAGRAM"
+              ? "INSTAGRAM"
+              : rawPlatform === "LINKEDIN"
+              ? "LINKEDIN"
+              : rawPlatform === "YOUTUBE"
+              ? "YOUTUBE"
+              : "FACEBOOK";
+          const displayName = a.page_name || a.username || `${platform} Account`;
           const handle = a.username
             ? `@${String(a.username).replace(/^@/, "")}`
             : a.page_name
             ? `@${String(a.page_name).toLowerCase().replace(/[^a-z0-9]+/g, "_")}`
             : `@${platform.toLowerCase()}`;
+          const profileUrl =
+            platform === "INSTAGRAM" && a.username
+              ? `https://instagram.com/${String(a.username).replace(/^@/, "")}`
+              : platform === "YOUTUBE" && a.external_account_id
+              ? `https://youtube.com/channel/${a.external_account_id}`
+              : platform === "LINKEDIN"
+              ? "https://www.linkedin.com"
+              : a.page_id
+              ? `https://facebook.com/${a.page_id}`
+              : "https://facebook.com";
           return {
             id: a.id,
             brandId: activeBrand?.id || "brand-default",
@@ -129,12 +183,7 @@ export default function SocialHubPage() {
             handle,
             displayName,
             avatarUrl: `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(a.external_account_id || a.id)}`,
-            profileUrl:
-              platform === "INSTAGRAM" && a.username
-                ? `https://instagram.com/${String(a.username).replace(/^@/, "")}`
-                : a.page_id
-                ? `https://facebook.com/${a.page_id}`
-                : "https://facebook.com",
+            profileUrl,
             capabilities: ["PUBLISH", "READ"],
             followerCount: 0,
             isConnected: true,
@@ -176,6 +225,18 @@ export default function SocialHubPage() {
         platform: connector.platform,
       });
       window.location.href = `/api/meta/connect?${qs.toString()}`;
+      return;
+    }
+
+    if (connector.platform === "LINKEDIN") {
+      setConnectingPlatform(connector.platform);
+      window.location.href = "/api/linkedin/connect";
+      return;
+    }
+
+    if (connector.platform === "YOUTUBE") {
+      setConnectingPlatform(connector.platform);
+      window.location.href = "/api/youtube/connect";
       return;
     }
 
@@ -262,8 +323,8 @@ export default function SocialHubPage() {
       {/* Direct Meta (Facebook/Instagram) Graph API connection */}
       <MetaConnectPanel />
 
-      {/* View Mode Sub-tabs: Accounts vs Live Engagement Feed */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-white/10 pb-3">
+      {/* View Mode Sub-tabs: Accounts vs Live Engagement Feed vs 30s AI Shorts Splitter */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-white/10 pb-3">
         <button
           onClick={() => setSubTab("ACCOUNTS")}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
@@ -290,10 +351,27 @@ export default function SocialHubPage() {
             Likes, Comments & Shares
           </span>
         </button>
+
+        <button
+          onClick={() => setSubTab("SHORTS_SPLITTER")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            subTab === "SHORTS_SPLITTER"
+              ? "bg-indigo-600 text-white shadow-xs"
+              : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
+          }`}
+        >
+          <Scissors className="h-4 w-4" />
+          <span>30s AI Shorts & Reels Splitter</span>
+          <span className="text-[10px] bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 px-1.5 py-0.5 rounded-full font-mono">
+            Auto CTA + Multi-Part
+          </span>
+        </button>
       </div>
 
       {subTab === "ENGAGEMENT_FEED" ? (
         <SocialEngagementFeed />
+      ) : subTab === "SHORTS_SPLITTER" ? (
+        <ShortsSplitterStudio />
       ) : (
         <>
           {/* Enterprise Platform Capability Notice */}
@@ -479,6 +557,15 @@ export default function SocialHubPage() {
             const connectedAccounts = accounts.filter((a) => a.platform === connector.platform);
             const isConnected = connectedAccounts.length > 0;
             const isMeta = connector.platform === "FACEBOOK" || connector.platform === "INSTAGRAM";
+            const isOAuth =
+              isMeta ||
+              connector.platform === "LINKEDIN" ||
+              connector.platform === "YOUTUBE";
+            const oauthLabel = isMeta
+              ? "Meta OAuth"
+              : connector.platform === "LINKEDIN"
+              ? "LinkedIn OAuth"
+              : "Google / YouTube OAuth";
 
             return (
               <div
@@ -561,11 +648,11 @@ export default function SocialHubPage() {
                       {isConnecting
                         ? "Redirecting..."
                         : isConnected
-                        ? isMeta
-                          ? "Reconnect via Meta OAuth"
+                        ? isOAuth
+                          ? `Reconnect via ${oauthLabel}`
                           : "Connected (Sandbox)"
-                        : isMeta
-                        ? "Connect via Meta OAuth"
+                        : isOAuth
+                        ? `Connect via ${oauthLabel}`
                         : "Connect Channel (Sandbox)"}
                     </span>
                   </Button>

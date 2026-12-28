@@ -7,6 +7,7 @@ import { emailAdapter } from "./email";
 import { gscAdapter, ga4Adapter, gbpAdapter } from "./google-search-console";
 import { metaAdsAdapter, googleAdsAdapter } from "./meta-ads";
 import { aiGatewayAdapter } from "./ai-gateway";
+import { youtubeAdapter } from "./youtube";
 
 export const ADAPTER_REGISTRY: Record<string, IntegrationAdapter> = {
   AYRSHARE: ayrshareAdapter,
@@ -16,6 +17,7 @@ export const ADAPTER_REGISTRY: Record<string, IntegrationAdapter> = {
   FACEBOOK: metaFacebookAdapter,
   PINTEREST: pinterestAdapter,
   TIKTOK: ayrshareAdapter,
+  YOUTUBE: youtubeAdapter,
   SMSCLOUD_HUB: smsCloudHubAdapter,
   WHATSAPP: smsCloudHubAdapter,
   SMS: smsCloudHubAdapter,

@@ -13,9 +13,17 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const PUBLIC_BUCKET = "omnibrand-public-media";
-const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_BYTES = 50 * 1024 * 1024; // 50 MB (images + 30s Shorts/Reels clips)
 
-const ALLOWED_TYPES = new Set(["image/png", "image/jpeg", "image/jpg", "image/webp"]);
+const ALLOWED_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
+  "image/webp",
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+]);
 
 /**
  * POST /api/media/upload-public
@@ -74,7 +82,18 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const ext = contentType === "image/jpeg" ? "jpg" : contentType === "image/webp" ? "webp" : "png";
+    const ext =
+      contentType === "image/jpeg"
+        ? "jpg"
+        : contentType === "image/webp"
+        ? "webp"
+        : contentType === "video/mp4"
+        ? "mp4"
+        : contentType === "video/webm"
+        ? "webm"
+        : contentType === "video/quicktime"
+        ? "mov"
+        : "png";
     const objectPath = `${context.workspaceId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
     const { error: uploadErr } = await supabaseAdmin.storage

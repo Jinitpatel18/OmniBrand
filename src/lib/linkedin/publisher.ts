@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/db/prisma-tenant";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptSecret, encryptSecret } from "@/lib/crypto/kms-encryption";
 import {
   exchangeCodeForToken,
@@ -32,11 +32,18 @@ export async function publishViaLinkedin(args: {
     };
   }
 
-  const account = await prisma.socialAccount.findFirst({
-    where: { workspace_id: args.workspaceId, provider: "LINKEDIN", status: "CONNECTED" },
-    orderBy: { updated_at: "desc" },
-  });
-  if (!account) {
+  const supabaseAdmin = createAdminClient();
+  const { data: account, error: accErr } = await supabaseAdmin
+    .from("social_accounts")
+    .select("*")
+    .eq("workspace_id", args.workspaceId)
+    .eq("provider", "LINKEDIN")
+    .eq("status", "CONNECTED")
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (accErr || !account) {
     return {
       success: false,
       errorCode: "ERR_AUTH_EXPIRED",
@@ -57,14 +64,14 @@ export async function publishViaLinkedin(args: {
     try {
       const refreshed = await refreshLongLivedToken(accessToken);
       accessToken = refreshed.access_token;
-      await prisma.socialAccount.update({
-        where: { id: account.id },
-        data: {
+      await supabaseAdmin
+        .from("social_accounts")
+        .update({
           access_token_encrypted: encryptSecret(refreshed.access_token),
-          token_expires_at: new Date(Date.now() + refreshed.expires_in * 1000),
-          updated_at: new Date(),
-        },
-      });
+          token_expires_at: new Date(Date.now() + refreshed.expires_in * 1000).toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", account.id);
     } catch {
       // Refresh failure is not fatal yet if the token still has days left
     }
@@ -90,9 +97,11 @@ export async function publishViaLinkedin(args: {
   } catch (err) {
     const linkedinErr = err instanceof LinkedinApiError ? err : null;
     if (linkedinErr?.code && LINKEDIN_TOKEN_CODES.has(linkedinErr.code)) {
-      await prisma.socialAccount
-        .update({ where: { id: account.id }, data: { status: "EXPIRED", updated_at: new Date() } })
-        .catch(() => undefined);
+      await supabaseAdmin
+        .from("social_accounts")
+        .update({ status: "EXPIRED", updated_at: new Date().toISOString() })
+        .eq("id", account.id)
+        .then(() => undefined, () => undefined);
     }
     return {
       success: false,

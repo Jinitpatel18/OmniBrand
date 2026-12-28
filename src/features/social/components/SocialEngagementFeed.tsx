@@ -47,14 +47,37 @@ export function SocialEngagementFeed() {
   const fetchLiveMetaFeed = useCallback(async () => {
     const params = new URLSearchParams();
     params.set("_t", String(Date.now()));
-    const res = await fetch(`/api/meta/feed?${params.toString()}`, { cache: "no-store" });
+    const [res, ytRes] = await Promise.all([
+      fetch(`/api/meta/feed?${params.toString()}`, { cache: "no-store" }),
+      fetch(`/api/youtube/feed`, { cache: "no-store" }).catch(() => null),
+    ]);
     if (!res.ok) return { count: 0, errors: [`HTTP ${res.status}`] };
     const data = await res.json().catch(() => ({}));
-    if (!data?.success || !Array.isArray(data.posts)) {
+    const ytData = ytRes && ytRes.ok ? await ytRes.json().catch(() => ({})) : { videos: [] };
+
+    const metaPosts = data?.success && Array.isArray(data.posts) ? data.posts : [];
+    const ytPosts = Array.isArray(ytData?.videos)
+      ? ytData.videos.map((v: any) => ({
+          id: `yt-${v.id}`,
+          platform: "YOUTUBE",
+          pageName: v.channelTitle || "YouTube Channel",
+          caption: v.title || v.description || "YouTube Video",
+          mediaUrl: v.thumbnailUrl || "",
+          publishedAt: v.publishedAt,
+          postUrl: v.url,
+          likes: Number(v.likes || 0),
+          comments: Number(v.comments || 0),
+          shares: 0,
+          impressions: Number(v.views || 0),
+        }))
+      : [];
+
+    const combined = [...metaPosts, ...ytPosts];
+    if (!data?.success && ytPosts.length === 0) {
       return { count: 0, errors: data?.errors || [data?.error || "Invalid feed response"] };
     }
 
-    const mapped: PublishJobItem[] = data.posts.map((p: any) => {
+    const mapped: PublishJobItem[] = combined.map((p: any) => {
       const likes = Number(p.likes || 0);
       const comments = Number(p.comments || 0);
       const shares = Number(p.shares || 0);
