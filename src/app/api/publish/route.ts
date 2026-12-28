@@ -301,6 +301,7 @@ export async function POST(req: NextRequest) {
         failedChannels: result.channelResults.filter((r) => r.status === "FAILED").map((r) => ({
           channel: r.channel,
           errorCode: r.errorCode,
+          errorMessage: r.errorMessage,
         })),
       },
       ipAddress: context.ipAddress,

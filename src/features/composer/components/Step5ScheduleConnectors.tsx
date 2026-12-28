@@ -257,7 +257,7 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
         }),
       });
       const pubData = await pubRes.json().catch(() => ({}));
-      const chResults = pubData?.result?.channelResults;
+      const chResults = pubData?.channelResults ?? pubData?.result?.channelResults;
       const failedChannels: string[] = [];
       if (Array.isArray(chResults)) {
         for (const r of chResults) {

@@ -131,7 +131,12 @@ export async function publishViaMeta(args: {
     }
     return {
       success: false,
-      errorCode: metaErr?.code === 613 ? "ERR_RATE_LIMITED" : "ERR_NETWORK_TIMEOUT",
+      errorCode:
+        metaErr?.code === 613
+          ? "ERR_RATE_LIMITED"
+          : metaErr?.code && (META_TOKEN_CODES.has(metaErr.code) || metaErr.code === 10 || metaErr.code === 200)
+          ? "ERR_AUTH_EXPIRED"
+          : "ERR_NETWORK_TIMEOUT",
       errorMessage: metaErr ? `Meta Graph API error ${metaErr.code ?? ""}: ${metaErr.message}` : err instanceof Error ? err.message : "Meta publish failed",
     };
   }
