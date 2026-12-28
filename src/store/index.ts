@@ -788,6 +788,7 @@ export const useAppStore = create<AppStore>()(
                 budget: Number(c.budget ?? 5000),
                 spendToDate: Number(c.spendToDate ?? c.spend ?? 0),
                 leadsCount: Number(c.leadsCount ?? 0),
+                ownerName: c.ownerName || c.owner_name || get().currentUser?.name || "Workspace Owner",
                 status: c.status || "SCHEDULED",
                 startDate: startIso,
                 endDate: endIso,

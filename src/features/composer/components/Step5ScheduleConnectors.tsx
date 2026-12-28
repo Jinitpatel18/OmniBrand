@@ -45,6 +45,7 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
     brands,
     selectedBrandId,
     activeWorkspaceId,
+    currentUser,
     campaignName,
     selectedPlatforms,
     platformAspectRatios,
@@ -324,8 +325,8 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
       objective: "AWARENESS",
       budget: 5000,
       spendToDate: 0,
-      ownerUserId: "usr-01-elena",
-      ownerName: "Elena Rostova",
+      ownerUserId: currentUser?.id || "usr-owner",
+      ownerName: currentUser?.name || activeBrand?.name || "Workspace Owner",
       leadsCount: 0,
       targetAudience: "Global Creative Professionals & Designers",
       ctaLinks: [
@@ -364,7 +365,7 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
             createdAt: approvalRecord.createdAt,
           }
         : {
-            actorName: "Elena Rostova",
+            actorName: currentUser?.name || activeBrand?.name || "Workspace Owner",
             decision: "APPROVED",
             notes: "Auto-approved at final schedule stage.",
             createdAt: new Date().toISOString(),

@@ -297,8 +297,8 @@ export function CampaignListView({
                 <td className="p-3.5 text-[11px] font-mono text-slate-400 whitespace-nowrap">
                   {formatDate(camp.startDate || new Date().toISOString())}
                 </td>
-                <td className="p-3.5 text-slate-400 truncate max-w-[90px]">
-                  {camp.ownerName}
+                <td className="p-3.5 text-slate-400 truncate max-w-[130px]">
+                  {camp.ownerName || "Workspace Owner"}
                 </td>
                 <td className="p-3.5 text-right">
                   <Button variant="ghost" size="sm" className="text-xs">
