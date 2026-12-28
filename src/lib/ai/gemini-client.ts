@@ -251,8 +251,8 @@ function generateLocalSemanticCopy(req: GenerateCopyRequest): GeneratedSocialCop
  * Generates platform-tuned social copy using Google Gemini AI with resilient domain fallback
  */
 export async function generateSocialCopy(req: GenerateCopyRequest): Promise<GeneratedSocialCopy> {
-  // If no Gemini key or invalid key format, directly use semantic domain engine
-  if (!GEMINI_API_KEY || GEMINI_API_KEY.includes("your_actual") || !GEMINI_API_KEY.startsWith("AIzaSy")) {
+  // If no Gemini key or placeholder/mock key, directly use semantic domain engine
+  if (!GEMINI_API_KEY || GEMINI_API_KEY.includes("your_actual") || GEMINI_API_KEY.includes("mock")) {
     return generateLocalSemanticCopy(req);
   }
 

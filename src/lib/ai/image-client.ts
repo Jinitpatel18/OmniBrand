@@ -181,10 +181,101 @@ export function generateGraphicSvgPoster(
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(rawSvg)}`;
 }
 
+function aspectRatioToReplicate(ratio: AspectRatio): string {
+  switch (ratio) {
+    case "PORTRAIT_4_5":
+      return "4:5";
+    case "LANDSCAPE_16_9":
+      return "16:9";
+    case "VERTICAL_9_16":
+      return "9:16";
+    default:
+      return "1:1";
+  }
+}
+
+async function generateWithReplicateFlux(
+  prompt: string,
+  ratio: AspectRatio,
+  seedNum: number,
+  apiKey: string
+): Promise<string | null> {
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 18_000);
+    const res = await fetch(
+      "https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+          Prefer: "wait=15",
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          input: {
+            prompt,
+            aspect_ratio: aspectRatioToReplicate(ratio),
+            seed: seedNum,
+            output_format: "png",
+            num_outputs: 1,
+          },
+        }),
+      }
+    );
+    clearTimeout(timeoutId);
+    if (!res.ok) return null;
+    const data: any = await res.json().catch(() => null);
+    const outputUrl = Array.isArray(data?.output) ? data.output[0] : data?.output;
+    return typeof outputUrl === "string" && /^https?:\/\//i.test(outputUrl) ? outputUrl : null;
+  } catch {
+    return null;
+  }
+}
+
+async function generateWithDalle3(
+  prompt: string,
+  ratio: AspectRatio,
+  apiKey: string
+): Promise<string | null> {
+  try {
+    const size =
+      ratio === "LANDSCAPE_16_9"
+        ? "1792x1024"
+        : ratio === "VERTICAL_9_16" || ratio === "PORTRAIT_4_5"
+        ? "1024x1792"
+        : "1024x1024";
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20_000);
+    const res = await fetch("https://api.openai.com/v1/images/generations", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: "dall-e-3",
+        prompt,
+        n: 1,
+        size,
+      }),
+    });
+    clearTimeout(timeoutId);
+    if (!res.ok) return null;
+    const data: any = await res.json().catch(() => null);
+    const url = data?.data?.[0]?.url;
+    return typeof url === "string" && /^https?:\/\//i.test(url) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Generate 4 distinct visual variants tailored to the prompt.
- * Uses high-aesthetic standalone SVG vector posters that are guaranteed to render 100% of the time,
- * with zero network or CORS/403 dependencies.
+ * Generate distinct visual variants tailored to the prompt.
+ * Uses Replicate FLUX or OpenAI DALL-E 3 when valid non-mock API keys are configured,
+ * with automatic per-variant fallback to high-aesthetic standalone SVG vector posters.
  */
 export async function generateVisualVariants(req: GenerateImageRequest): Promise<GeneratedImageResponse> {
   const startTime = Date.now();
@@ -194,28 +285,53 @@ export async function generateVisualVariants(req: GenerateImageRequest): Promise
   const primaryColor = req.brandPrimaryColor || "#3b82f6";
   const brandName = req.brandName || "OmniBrand";
 
-  const variants: ImageVariant[] = [];
+  const fluxKey = process.env.FLUX_API_KEY || "";
+  const openaiKey = process.env.OPENAI_API_KEY || "";
+  const hasRealFlux = Boolean(fluxKey && !fluxKey.includes("mock") && !fluxKey.includes("your_"));
+  const hasRealOpenAi = Boolean(openaiKey && !openaiKey.includes("mock") && !openaiKey.includes("your_"));
+
   const timestamp = Date.now();
+  let usedRealEngine = false;
 
-  for (let i = 0; i < count; i++) {
-    const seed = String(Math.floor(10000 + Math.random() * 89999));
-    const posterDataUri = generateGraphicSvgPoster(req.prompt, i, seed, brandName, primaryColor);
+  const variants: ImageVariant[] = await Promise.all(
+    Array.from({ length: count }, async (_, i) => {
+      const seedNum = Math.floor(10000 + Math.random() * 89999);
+      const seed = String(seedNum);
+      let url: string | null = null;
 
-    variants.push({
-      id: `var-${timestamp}-${i + 1}`,
-      url: posterDataUri,
-      gradient: `from-[${primaryColor}]/35 via-slate-900 to-black`,
-      seed,
-      model,
-      aspectRatio: ratio,
-      selected: i === 0,
-    });
-  }
+      if (model === "DALLE_3" && hasRealOpenAi) {
+        url = await generateWithDalle3(`${req.prompt} (brand: ${brandName})`, ratio, openaiKey);
+      } else if (hasRealFlux) {
+        url = await generateWithReplicateFlux(
+          `${req.prompt}, clean commercial studio aesthetic for ${brandName}`,
+          ratio,
+          seedNum,
+          fluxKey
+        );
+      }
+
+      if (url) {
+        usedRealEngine = true;
+      } else {
+        url = generateGraphicSvgPoster(req.prompt, i, seed, brandName, primaryColor);
+      }
+
+      return {
+        id: `var-${timestamp}-${i + 1}`,
+        url,
+        gradient: `from-[${primaryColor}]/35 via-slate-900 to-black`,
+        seed,
+        model,
+        aspectRatio: ratio,
+        selected: i === 0,
+      };
+    })
+  );
 
   return {
     variants,
     modelUsed: model,
     generationDurationMs: Date.now() - startTime,
-    engineUsed: "FLUX_1_PRO",
+    engineUsed: usedRealEngine ? "FLUX_1_PRO" : "ENTERPRISE_SEMANTIC_HD",
   };
 }

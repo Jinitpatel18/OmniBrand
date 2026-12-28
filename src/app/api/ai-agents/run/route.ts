@@ -86,6 +86,35 @@ export async function POST(request: NextRequest) {
 
     const startedAt = Date.now();
 
+    // --- Content Agent Integration: Fetch Real Brand Data ---
+    let brandContext = "";
+    if (agentRow.type === "CONTENT_AGENT") {
+      // Find the first brand in scope
+      const brandSlug = agentRow.brand_scope?.[0] || "apex";
+      const { data: brandData } = await supabaseAdmin
+        .from("brands")
+        .select("id, name, industry, description, brand_kits(*)")
+        .eq("slug", brandSlug)
+        .eq("workspace_id", workspace.id)
+        .single();
+
+      if (brandData) {
+        const kit = (Array.isArray(brandData.brand_kits) ? brandData.brand_kits[0] : brandData.brand_kits) as any;
+        brandContext = `
+[BRAND_CONTEXT]
+Brand Name: ${brandData.name}
+Industry: ${brandData.industry}
+Description: ${brandData.description}
+Tone Keywords: ${kit?.tone_keywords?.join(", ") || "Professional"}
+Tone Directives: ${kit?.tone_directives || "Speak with authority."}
+Target Audience: ${kit?.target_audience || "Modern consumers"}
+Must Include: ${kit?.must_include?.join(", ") || "N/A"}
+Do Not Say: ${kit?.do_not_say?.join(", ") || "N/A"}
+[/BRAND_CONTEXT]
+`;
+      }
+    }
+
     // Call Gemini (or fallback)
     let outputSummary = "";
     let decisionExplanation = "";
@@ -95,9 +124,9 @@ export async function POST(request: NextRequest) {
     let outcome = "SUCCESS";
     let humanApprovalRequired = false;
 
-    const systemPrompt = `You are ${agentRow.name}, an AI agent with role: ${agentRow.role}. Description: ${agentRow.description}. Allowed channels: ${(agentRow.allowed_channels || []).join(", ")}. Respond concisely with a summary of what you did, a decision explanation, and a why-suggested rationale. Return ONLY valid JSON with keys: outputSummary (string), decisionExplanation (string), whySuggested (string), humanApprovalRequired (boolean).`;
+    const systemPrompt = `You are ${agentRow.name}, an AI agent with role: ${agentRow.role}. Description: ${agentRow.description}. ${brandContext} Allowed channels: ${(agentRow.allowed_channels || []).join(", ")}. Respond concisely with a summary of what you did, a decision explanation, and a why-suggested rationale. Return ONLY valid JSON with keys: outputSummary (string), decisionExplanation (string), whySuggested (string), humanApprovalRequired (boolean).`;
 
-    if (GEMINI_API_KEY && GEMINI_API_KEY.startsWith("AIzaSy")) {
+    if (GEMINI_API_KEY && !GEMINI_API_KEY.includes("your_actual") && !GEMINI_API_KEY.includes("mock")) {
       try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 10000);
