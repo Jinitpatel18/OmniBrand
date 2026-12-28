@@ -37,10 +37,23 @@ type TabKey =
 
 export function CampaignDetailView({ campaign, onClose }: CampaignDetailViewProps) {
   const [activeTab, setActiveTab] = useState<TabKey>("Overview");
-  const [channelBudgets, setChannelBudgets] = useState(campaign.channelBudgets);
+  const safeBudget = Number(campaign.budget ?? 0);
+  const safeSpend = Number(campaign.spendToDate ?? 0);
+  const safeChannels = Array.isArray(campaign.channels) ? campaign.channels : [];
+  const initialChannelBudgets = Array.isArray(campaign.channelBudgets)
+    ? campaign.channelBudgets
+    : safeChannels.map((ch) => ({
+        platform: typeof ch === "string" ? ch : ch.platform,
+        allocatedBudget: Math.round((safeBudget || 5000) / Math.max(1, safeChannels.length)),
+        spent: 0,
+        status: (typeof ch === "string" ? campaign.status : ch.status) || "SCHEDULED",
+        consentGated: false,
+        deliveryRate: 100,
+      }));
+  const [channelBudgets, setChannelBudgets] = useState(initialChannelBudgets);
 
-  const totalAllocated = channelBudgets.reduce((acc, c) => acc + c.allocatedBudget, 0);
-  const isOverAllocated = totalAllocated > campaign.budget;
+  const totalAllocated = channelBudgets.reduce((acc, c) => acc + (c.allocatedBudget || 0), 0);
+  const isOverAllocated = safeBudget > 0 && totalAllocated > safeBudget;
 
   const handleBudgetSliderChange = (platform: string, newAmount: number) => {
     setChannelBudgets((prev) =>
@@ -113,19 +126,19 @@ export function CampaignDetailView({ campaign, onClose }: CampaignDetailViewProp
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3.5 rounded-xl bg-slate-950/60 border border-white/5">
                   <span className="text-[10px] text-slate-400 uppercase font-semibold">Total Budget</span>
-                  <div className="text-lg font-bold text-white">${campaign.budget.toLocaleString()}</div>
+                  <div className="text-lg font-bold text-white">${safeBudget.toLocaleString()}</div>
                   <span className="text-[10px] text-slate-500 font-mono">
-                    Spend: ${campaign.spendToDate.toLocaleString()}
+                    Spend: ${safeSpend.toLocaleString()}
                   </span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-slate-950/60 border border-white/5">
                   <span className="text-[10px] text-slate-400 uppercase font-semibold">Leads Captured</span>
-                  <div className="text-lg font-bold text-emerald-400">{campaign.leadsCount}</div>
+                  <div className="text-lg font-bold text-emerald-400">{campaign.leadsCount ?? 0}</div>
                   <span className="text-[10px] text-slate-500 font-mono">Verified Opt-Ins</span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-slate-950/60 border border-white/5">
                   <span className="text-[10px] text-slate-400 uppercase font-semibold">Channels Active</span>
-                  <div className="text-lg font-bold text-white">{campaign.channels.length}</div>
+                  <div className="text-lg font-bold text-white">{safeChannels.length}</div>
                   <span className="text-[10px] text-slate-500 font-mono">Partial Failure Isolated</span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-slate-950/60 border border-white/5">
@@ -141,11 +154,14 @@ export function CampaignDetailView({ campaign, onClose }: CampaignDetailViewProp
                   Flight Timeline Gantt-Lite Schedule
                 </span>
                 <div className="space-y-2">
-                  {campaign.channels.map((ch, idx) => (
-                    <div key={ch.platform} className="space-y-1">
+                  {safeChannels.map((ch, idx) => {
+                    const chName = typeof ch === "string" ? ch : ch.platform;
+                    const chTime = typeof ch === "string" ? campaign.startDate : ch.scheduledAt;
+                    return (
+                    <div key={chName} className="space-y-1">
                       <div className="flex items-center justify-between text-xs text-slate-400">
-                        <span className="font-semibold text-white">{ch.platform}</span>
-                        <span className="font-mono text-[10px]">{formatDate(ch.scheduledAt)}</span>
+                        <span className="font-semibold text-white">{chName}</span>
+                        <span className="font-mono text-[10px]">{formatDate(chTime)}</span>
                       </div>
                       <div className="h-2 w-full bg-slate-800 rounded-full overflow-hidden">
                         <div
@@ -157,7 +173,8 @@ export function CampaignDetailView({ campaign, onClose }: CampaignDetailViewProp
                         />
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
@@ -165,7 +182,7 @@ export function CampaignDetailView({ campaign, onClose }: CampaignDetailViewProp
               <div className="p-4 rounded-xl bg-slate-950/60 border border-white/10 space-y-3">
                 <div className="flex items-center justify-between text-xs text-slate-300">
                   <span className="font-semibold uppercase tracking-wider">Channel Mix Distribution</span>
-                  <span className="font-mono text-slate-400">${campaign.spendToDate.toLocaleString()} spent</span>
+                  <span className="font-mono text-slate-400">${safeSpend.toLocaleString()} spent</span>
                 </div>
                 <div className="h-3 w-full bg-slate-800 rounded-full overflow-hidden flex">
                   {channelBudgets.map((cb, idx) => (
@@ -173,7 +190,7 @@ export function CampaignDetailView({ campaign, onClose }: CampaignDetailViewProp
                       key={cb.platform}
                       className="h-full transition-all"
                       style={{
-                        width: `${(cb.allocatedBudget / campaign.budget) * 100}%`,
+                        width: `${safeBudget > 0 ? (cb.allocatedBudget / safeBudget) * 100 : 100 / Math.max(1, channelBudgets.length)}%`,
                         backgroundColor:
                           idx === 0 ? "var(--brand-primary)" : idx === 1 ? "#38bdf8" : "#a855f7",
                       }}
@@ -220,7 +237,7 @@ export function CampaignDetailView({ campaign, onClose }: CampaignDetailViewProp
                       <input
                         type="range"
                         min={500}
-                        max={campaign.budget}
+                        max={Math.max(500, safeBudget)}
                         step={500}
                         value={cb.allocatedBudget}
                         onChange={(e) =>
@@ -279,7 +296,7 @@ export function CampaignDetailView({ campaign, onClose }: CampaignDetailViewProp
                 <div className="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300 flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4 flex-shrink-0" />
                   <span>
-                    Warning: Channel allocations (${totalAllocated.toLocaleString()}) exceed total campaign budget (${campaign.budget.toLocaleString()})!
+                    Warning: Channel allocations (${totalAllocated.toLocaleString()}) exceed total campaign budget (${safeBudget.toLocaleString()})!
                   </span>
                 </div>
               )}
