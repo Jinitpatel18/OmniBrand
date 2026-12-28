@@ -27,6 +27,8 @@ export function MetaConnectPanel() {
   const [caption, setCaption] = useState("");
   const [publishing, setPublishing] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [selectedFbId, setSelectedFbId] = useState<string>("");
+  const [selectedIgId, setSelectedIgId] = useState<string>("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -34,7 +36,12 @@ export function MetaConnectPanel() {
       const res = await fetch(`/api/meta/accounts`, { cache: "no-store" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not load Meta accounts");
-      setAccounts(data.accounts ?? []);
+      const list: MetaAccount[] = data.accounts ?? [];
+      setAccounts(list);
+      const fbList = list.filter((a) => a.platform === "FACEBOOK" && a.status === "CONNECTED");
+      const igList = list.filter((a) => a.platform === "INSTAGRAM" && a.status === "CONNECTED");
+      if (fbList.length > 0) setSelectedFbId((prev) => prev || fbList[0].id);
+      if (igList.length > 0) setSelectedIgId((prev) => prev || igList[0].id);
       setError(null);
     } catch (e: any) {
       setError(e?.message || "Could not load Meta accounts");
@@ -83,10 +90,15 @@ export function MetaConnectPanel() {
     setPublishing(platform);
     setNotice(null);
     try {
+      const socialAccountId = platform === "FACEBOOK" ? selectedFbId : selectedIgId;
       const res = await fetch(`/api/meta/publish`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ platform, caption: caption.trim() }),
+        body: JSON.stringify({
+          platform,
+          caption: caption.trim(),
+          ...(socialAccountId ? { socialAccountId } : {}),
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
@@ -161,6 +173,38 @@ export function MetaConnectPanel() {
 
       {accounts.some((a) => a.status === "CONNECTED") && (
         <div className="space-y-2 pt-1">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {accounts.some((a) => a.platform === "FACEBOOK" && a.status === "CONNECTED") && (
+              <select
+                value={selectedFbId}
+                onChange={(e) => setSelectedFbId(e.target.value)}
+                className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100"
+              >
+                {accounts
+                  .filter((a) => a.platform === "FACEBOOK" && a.status === "CONNECTED")
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      FB Page: {a.page_name || "Facebook Page"}
+                    </option>
+                  ))}
+              </select>
+            )}
+            {accounts.some((a) => a.platform === "INSTAGRAM" && a.status === "CONNECTED") && (
+              <select
+                value={selectedIgId}
+                onChange={(e) => setSelectedIgId(e.target.value)}
+                className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100"
+              >
+                {accounts
+                  .filter((a) => a.platform === "INSTAGRAM" && a.status === "CONNECTED")
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      IG: @{a.username || a.page_name || "Instagram"}
+                    </option>
+                  ))}
+              </select>
+            )}
+          </div>
           <textarea
             value={caption}
             onChange={(e) => setCaption(e.target.value)}

@@ -75,12 +75,15 @@ export class MetaAdapter implements IntegrationAdapter {
       };
     }
 
+    const targetAccountIds = payload.metadata?.targetAccountIds as Record<string, string> | undefined;
+
     return this.circuitBreaker.execute(async () => {
       const result = await publishViaMeta({
         workspaceId,
         platform: this.platform,
         caption: payload.content,
         mediaUrls: payload.mediaUrls,
+        socialAccountId: targetAccountIds?.[this.platform],
       });
       if (!result.success) {
         return { success: false, errorCode: result.errorCode, errorMessage: result.errorMessage };

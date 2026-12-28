@@ -36,6 +36,7 @@ const PublishRequestSchema = z.object({
   // Optional ISO-8601 datetime. Future => job is persisted as QUEUED and
   // executed by the Docker worker (scripts/worker.ts) when due.
   scheduledAt: z.string().datetime({ offset: true }).optional(),
+  targetAccountIds: z.record(z.string()).optional(),
 });
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -76,6 +77,7 @@ export async function POST(req: NextRequest) {
       isWithin24hWindow,
       isTemplateApproved,
       scheduledAt,
+      targetAccountIds,
     } = parseResult.data;
 
     // 4. Check or register idempotency key (Atomic Deduplication)
@@ -204,6 +206,7 @@ export async function POST(req: NextRequest) {
       channels,
       caption,
       mediaUrls,
+      targetAccountIds,
     };
 
     // 6b. Persist durable row first (PROCESSING) so restarts/audits see it.

@@ -34,6 +34,7 @@ export async function publishViaMeta(args: {
   caption: string;
   mediaUrls?: string[];
   linkUrl?: string;
+  socialAccountId?: string;
 }): Promise<MetaPublishOutcome> {
   if (!isMetaConfigured()) {
     return {
@@ -44,16 +45,21 @@ export async function publishViaMeta(args: {
   }
 
   const supabaseAdmin = createAdminClient();
-  const { data: account, error: accErr } = await supabaseAdmin
+  let query = supabaseAdmin
     .from("social_accounts")
     .select("*")
     .eq("workspace_id", args.workspaceId)
     .eq("provider", "META")
     .eq("platform", args.platform)
-    .eq("status", "CONNECTED")
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .eq("status", "CONNECTED");
+
+  if (args.socialAccountId) {
+    query = query.eq("id", args.socialAccountId);
+  } else {
+    query = query.order("updated_at", { ascending: false }).limit(1);
+  }
+
+  const { data: account, error: accErr } = await query.maybeSingle();
 
   if (accErr || !account) {
     return {

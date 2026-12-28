@@ -13,6 +13,7 @@ const Schema = z.object({
   caption: z.string().min(1).max(63206),
   mediaUrls: z.array(z.string().url()).optional().default([]),
   linkUrl: z.string().url().optional(),
+  socialAccountId: z.string().optional(),
 });
 
 /**
@@ -30,7 +31,7 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.issues[0]?.message || "Validation failed" }, { status: 400 });
     }
-    const { platform, caption, mediaUrls, linkUrl } = parsed.data;
+    const { platform, caption, mediaUrls, linkUrl, socialAccountId } = parsed.data;
 
     const result = await publishViaMeta({
       workspaceId: context.workspaceId,
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
       caption,
       mediaUrls,
       linkUrl,
+      socialAccountId,
     });
 
     await writeAuditLog({

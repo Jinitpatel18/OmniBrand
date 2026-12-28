@@ -25,6 +25,7 @@ export interface PublishJobPayload {
   caption: string;
   mediaUrls?: string[];
   scheduleTime?: string;
+  targetAccountIds?: Record<string, string>;
 }
 
 export type GranularErrorCode =
@@ -146,7 +147,12 @@ class DistributedJobQueue {
               content: payload.caption,
               mediaUrls: payload.mediaUrls,
               platforms: [channel.toLowerCase()],
-              metadata: { channel, workspaceId: job.workspaceId, campaignId: payload.campaignId },
+              metadata: {
+                channel,
+                workspaceId: job.workspaceId,
+                campaignId: payload.campaignId,
+                targetAccountIds: payload.targetAccountIds,
+              },
             });
             if (pubRes.success) {
               channelResults.push({

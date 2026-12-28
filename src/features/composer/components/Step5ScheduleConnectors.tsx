@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useAppStore } from "@/store";
 import { Platform, AspectRatio } from "@/types";
 import { PayloadInspector } from "./PayloadInspector";
@@ -77,7 +77,38 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [metaAccounts, setMetaAccounts] = useState<
+    Array<{ id: string; platform: string; page_name?: string | null; username?: string | null; status: string }>
+  >([]);
+  const [targetAccountIds, setTargetAccountIds] = useState<Record<string, string>>({});
   const algorithmicPresets = React.useMemo(() => getDynamicPresets(), []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/meta/accounts", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data?.success || !Array.isArray(data.accounts)) return;
+        const connected = data.accounts.filter((a: any) => a.status === "CONNECTED");
+        setMetaAccounts(connected);
+        setTargetAccountIds((prev) => {
+          const next = { ...prev };
+          if (!next.FACEBOOK) {
+            const firstFb = connected.find((a: any) => a.platform === "FACEBOOK");
+            if (firstFb) next.FACEBOOK = firstFb.id;
+          }
+          if (!next.INSTAGRAM) {
+            const firstIg = connected.find((a: any) => a.platform === "INSTAGRAM");
+            if (firstIg) next.INSTAGRAM = firstIg.id;
+          }
+          return next;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const activeBrand = brands.find((b) => b.id === selectedBrandId) || brands[0];
   const activeVariant =
@@ -126,7 +157,6 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(activeWorkspaceId ? { "x-workspace-id": activeWorkspaceId } : {}),
         },
         body: JSON.stringify({ dataUrl: pngDataUrl }),
       });
@@ -157,10 +187,18 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
 
     let resolvedMediaUrl: string | null = null;
     if (activeVariant?.url) {
-      if (activeVariant.url.startsWith("data:image/")) {
-        resolvedMediaUrl = await rasterizeAndUploadDataUrl(activeVariant.url);
-      } else if (/^https?:\/\//i.test(activeVariant.url)) {
+      if (/^https?:\/\//i.test(activeVariant.url) && !/localhost|127\.0\.0\.1/i.test(activeVariant.url)) {
         resolvedMediaUrl = activeVariant.url;
+      } else {
+        // Handle data:image/*, blob:, relative /... paths, or localhost URLs by rasterizing & uploading to Supabase Storage
+        resolvedMediaUrl = await rasterizeAndUploadDataUrl(activeVariant.url);
+      }
+      if (!resolvedMediaUrl) {
+        setIsSubmitting(false);
+        setScheduleError(
+          "Could not upload your image to public cloud storage. Please re-upload the image or ensure you are signed in, then try again."
+        );
+        return;
       }
     }
 
@@ -214,22 +252,36 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
           channels: selectedPlatforms,
           caption: publishCaption,
           mediaUrls: publicMediaUrls,
+          targetAccountIds,
           ...(scheduleMode !== "IMMEDIATE" && targetScheduleStr ? { scheduledAt: new Date(targetScheduleStr).toISOString() } : {}),
         }),
       });
       const pubData = await pubRes.json().catch(() => ({}));
       const chResults = pubData?.result?.channelResults;
+      const failedChannels: string[] = [];
       if (Array.isArray(chResults)) {
         for (const r of chResults) {
-          if (r?.channel && r?.externalUrl) {
+          if (r?.status === "FAILED") {
+            failedChannels.push(`${r.channel}: ${r.errorMessage || "Failed"}`);
+          } else if (r?.channel && r?.externalUrl) {
             liveUrlsByPlatform[String(r.channel).toUpperCase()] = r.externalUrl;
           } else if (r?.channel && r?.postId && String(r.channel).toUpperCase() === "FACEBOOK") {
             liveUrlsByPlatform["FACEBOOK"] = `https://www.facebook.com/${r.postId}`;
           }
         }
       }
-    } catch (err) {
+      if (!pubRes.ok || failedChannels.length > 0) {
+        setScheduleError(
+          failedChannels.length > 0
+            ? `Some channels failed: ${failedChannels.join(" | ")}`
+            : pubData?.detail || pubData?.error || "Publish failed on one or more channels."
+        );
+        return;
+      }
+    } catch (err: any) {
       console.error("Publish dispatch failed:", err);
+      setScheduleError(err?.message || "Publish dispatch failed.");
+      return;
     }
 
     const newJobs = selectedPlatforms.map((platform) => ({
@@ -612,6 +664,74 @@ export function Step5ScheduleConnectors({ onComplete }: { onComplete: () => void
           ))}
         </div>
       </div>
+
+      {/* TARGET PAGE / ACCOUNT SELECTOR (Facebook & Instagram) */}
+      {(selectedPlatforms.includes("FACEBOOK") || selectedPlatforms.includes("INSTAGRAM")) && (
+        <div className="p-4 rounded-2xl border border-blue-500/20 bg-slate-900/60 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-blue-300">
+              Select Target Page / Account
+            </span>
+            <span className="text-[10px] text-slate-400">
+              Choose which connected page receives this post
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {selectedPlatforms.includes("FACEBOOK") && (
+              <div>
+                <label className="text-[11px] font-medium text-slate-300 mb-1 block">
+                  Facebook Page
+                </label>
+                <select
+                  value={targetAccountIds.FACEBOOK || ""}
+                  onChange={(e) =>
+                    setTargetAccountIds((prev) => ({ ...prev, FACEBOOK: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-white/10 bg-slate-950 p-2.5 text-xs text-white focus:outline-none focus:border-blue-500"
+                >
+                  {metaAccounts.filter((a) => a.platform === "FACEBOOK").length === 0 ? (
+                    <option value="">No Facebook Page connected</option>
+                  ) : (
+                    metaAccounts
+                      .filter((a) => a.platform === "FACEBOOK")
+                      .map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.page_name || "Facebook Page"}
+                        </option>
+                      ))
+                  )}
+                </select>
+              </div>
+            )}
+            {selectedPlatforms.includes("INSTAGRAM") && (
+              <div>
+                <label className="text-[11px] font-medium text-slate-300 mb-1 block">
+                  Instagram Account
+                </label>
+                <select
+                  value={targetAccountIds.INSTAGRAM || ""}
+                  onChange={(e) =>
+                    setTargetAccountIds((prev) => ({ ...prev, INSTAGRAM: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-white/10 bg-slate-950 p-2.5 text-xs text-white focus:outline-none focus:border-pink-500"
+                >
+                  {metaAccounts.filter((a) => a.platform === "INSTAGRAM").length === 0 ? (
+                    <option value="">No Instagram Professional account linked</option>
+                  ) : (
+                    metaAccounts
+                      .filter((a) => a.platform === "INSTAGRAM")
+                      .map((a) => (
+                        <option key={a.id} value={a.id}>
+                          @{a.username || a.page_name || "Instagram"}
+                        </option>
+                      ))
+                  )}
+                </select>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Final Confirmation Banner & Dispatch */}
       {scheduleError && (
