@@ -14,8 +14,18 @@ const safeLocalStorage: StateStorage = {
       if (typeof window !== "undefined") {
         window.localStorage.setItem(name, value);
       }
-    } catch (err) {
-      console.warn("[OmniBrand] localStorage quota exceeded; skipping persist:", err);
+    } catch {
+      // Clear stale oversized cache and retry once with current compact state
+      try {
+        if (typeof window !== "undefined") {
+          window.localStorage.removeItem(name);
+          if (value.length < 2_500_000) {
+            window.localStorage.setItem(name, value);
+          }
+        }
+      } catch {
+        // Ignore if storage is completely unavailable
+      }
     }
   },
   removeItem: (name) => {
@@ -1348,7 +1358,7 @@ export const useAppStore = create<AppStore>()(
         organization: state.organization,
         workspaces: state.workspaces,
         activeWorkspaceId: state.activeWorkspaceId,
-        brands: state.brands,
+        brands: state.brands.slice(0, 20),
         activeBrandId: state.activeBrandId,
         campaigns: state.campaigns.slice(0, 20).map((c) => ({
           ...c,
