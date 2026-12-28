@@ -347,3 +347,60 @@ export async function PUT(request: NextRequest) {
     return serverErrorResponse(err?.message || "Internal server error updating campaign", instance);
   }
 }
+
+export async function DELETE(request: NextRequest) {
+  const instance = "/api/campaigns";
+  try {
+    const context = await resolveRequestContext(request);
+    const workspace = await resolveTenantWorkspace(context.workspaceId, context.organizationId);
+    if (!workspace) {
+      return notFoundResponse(`Workspace '${context.workspaceId}' not found`, instance);
+    }
+    await requirePermission(context.userId, context.workspaceId, "campaign:create");
+
+    const { searchParams } = new URL(request.url);
+    const idFromQuery = searchParams.get("id");
+    const body = idFromQuery ? {} : await request.json().catch(() => ({}));
+    const id = idFromQuery || body?.id;
+
+    if (!id || typeof id !== "string" || !UUID_REGEX.test(id)) {
+      return badRequestResponse("A valid campaign UUID 'id' is required for deletion", instance);
+    }
+
+    const supabaseAdmin = createAdminClient();
+    const { error: delErr } = await supabaseAdmin
+      .from("campaigns")
+      .delete()
+      .eq("id", id)
+      .eq("workspace_id", workspace.id);
+
+    if (delErr) {
+      console.error("[CAMPAIGN_DELETE_ERROR]", delErr);
+      return serverErrorResponse(delErr.message || "Failed to delete campaign", instance);
+    }
+
+    await writeAuditLog({
+      workspaceId: context.workspaceId,
+      actorId: context.userId,
+      action: "CAMPAIGN_DELETED",
+      entityType: "Campaign",
+      entityId: id,
+      metadata: { deletedId: id },
+      ipAddress: context.ipAddress,
+    }).catch(() => undefined);
+
+    return NextResponse.json({
+      success: true,
+      deletedId: id,
+    });
+  } catch (err: any) {
+    if (err instanceof UnauthorizedError || err.statusCode === 401) {
+      return unauthorizedResponse(err.message, instance);
+    }
+    if (err instanceof ForbiddenError || err instanceof TenantContextError || err.statusCode === 403) {
+      return forbiddenResponse(err.message, instance);
+    }
+    console.error("[CAMPAIGNS_DELETE_UNEXPECTED]", err);
+    return serverErrorResponse(err?.message || "Internal server error deleting campaign", instance);
+  }
+}

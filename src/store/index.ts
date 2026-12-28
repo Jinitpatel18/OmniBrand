@@ -143,6 +143,7 @@ interface CampaignQueueState {
   campaigns: CampaignItem[];
   publishJobs: PublishJobItem[];
   addCampaign: (campaign: CampaignItem) => void;
+  removeCampaign: (campaignId: string) => void;
   updatePublishJobStatus: (
     jobId: string,
     status: ContentStatus,
@@ -1209,6 +1210,13 @@ export const useAppStore = create<AppStore>()(
           mediaAssets: campaignAsset
             ? [campaignAsset, ...state.mediaAssets.filter((a) => a.id !== campaignAsset.id)]
             : state.mediaAssets,
+        }));
+      },
+
+      removeCampaign: (campaignId) => {
+        set((state) => ({
+          campaigns: state.campaigns.filter((c) => c.id !== campaignId),
+          publishJobs: state.publishJobs.filter((j) => j.campaignId !== campaignId && j.id !== campaignId),
         }));
       },
 

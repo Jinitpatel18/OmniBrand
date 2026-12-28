@@ -24,6 +24,7 @@ import {
   Save,
   Tag,
   Sliders,
+  Trash2,
 } from "lucide-react";
 
 const AI_MODELS: {
@@ -86,6 +87,7 @@ export function Step3CreateStudio() {
     setSaveToMediaLibrary,
     campaigns,
     addCampaign,
+    removeCampaign,
     mediaAssets,
     addMediaAsset,
   } = useAppStore();
@@ -228,6 +230,41 @@ export function Step3CreateStudio() {
         item.hashtags.some((h) => h.toLowerCase().includes(q))
     );
   }, [allExistingItems, dbSearchQuery]);
+
+  // Delete a post from database and local state
+  const handleDeleteExistingPost = async (
+    item: (typeof allExistingItems)[0],
+    e: React.MouseEvent
+  ) => {
+    e.stopPropagation();
+    if (!window.confirm(`Delete "${item.name}" from database?`)) return;
+
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      item.id
+    );
+    try {
+      if (isUuid && item.source === "DATABASE_CAMPAIGN") {
+        const res = await fetch(`/api/campaigns?id=${encodeURIComponent(item.id)}`, {
+          method: "DELETE",
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          setDbSyncMessage(`⚠ Delete failed: ${data?.detail || data?.error || "Server error"}`);
+          return;
+        }
+      }
+      setDbPosts((prev) => prev.filter((p) => p.id !== item.id));
+      setDbAssets((prev) => prev.filter((a) => a.id !== item.id));
+      removeCampaign(item.id);
+      if (selectedDbPostId === item.id) {
+        setSelectedDbPostId(null);
+      }
+      setDbSyncMessage(`✓ Deleted "${item.name}" from database.`);
+      setTimeout(() => setDbSyncMessage(null), 4000);
+    } catch (err: any) {
+      setDbSyncMessage(`⚠ Delete failed: ${err?.message || "Network error"}`);
+    }
+  };
 
   // Select an already created post/asset from database
   const handleSelectExistingPost = (item: typeof allExistingItems[0]) => {
@@ -940,9 +977,19 @@ export function Step3CreateStudio() {
 
                     <div className="flex items-center justify-between pt-1 text-[10px] text-slate-500">
                       <span>{new Date(item.date).toLocaleDateString()}</span>
-                      <span className="font-semibold text-blue-600 dark:text-sky-400">
-                        {isSelected ? "Active in Flight ✓" : "Click to load"}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-blue-600 dark:text-sky-400">
+                          {isSelected ? "Active in Flight ✓" : "Click to load"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteExistingPost(item, e)}
+                          title="Delete post from database"
+                          className="p-1 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-500/10 transition-colors"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

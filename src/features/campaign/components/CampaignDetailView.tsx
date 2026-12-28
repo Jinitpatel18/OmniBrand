@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useAppStore } from "@/store";
 import { CampaignItem } from "@/lib/mock-data/campaigns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import {
   ExternalLink,
   AlertTriangle,
   FileCheck,
+  Trash2,
 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 
@@ -36,7 +38,32 @@ type TabKey =
   | "Approvals";
 
 export function CampaignDetailView({ campaign, onClose }: CampaignDetailViewProps) {
+  const { removeCampaign } = useAppStore();
   const [activeTab, setActiveTab] = useState<TabKey>("Overview");
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const handleDeleteCampaign = async () => {
+    if (!window.confirm(`Delete "${campaign.name}" from database?`)) return;
+    setIsDeleting(true);
+    try {
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        campaign.id
+      );
+      if (isUuid) {
+        const res = await fetch(`/api/campaigns?id=${encodeURIComponent(campaign.id)}`, {
+          method: "DELETE",
+        });
+        if (!res.ok) {
+          setIsDeleting(false);
+          return;
+        }
+      }
+      removeCampaign(campaign.id);
+      onClose();
+    } catch {
+      setIsDeleting(false);
+    }
+  };
   const safeBudget = Number(campaign.budget ?? 0);
   const safeSpend = Number(campaign.spendToDate ?? 0);
   const safeChannels = Array.isArray(campaign.channels) ? campaign.channels : [];
@@ -378,8 +405,18 @@ export function CampaignDetailView({ campaign, onClose }: CampaignDetailViewProp
           )}
         </div>
 
-        {/* Bottom Close */}
-        <div className="pt-4 border-t border-white/10 flex justify-end">
+        {/* Bottom Close & Delete */}
+        <div className="pt-4 border-t border-white/10 flex items-center justify-between">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleDeleteCampaign}
+            isLoading={isDeleting}
+            className="text-red-500 hover:text-red-400 hover:bg-red-500/10"
+          >
+            <Trash2 className="h-3.5 w-3.5 mr-1" />
+            <span>Delete from Database</span>
+          </Button>
           <Button variant="ghost" size="sm" onClick={onClose}>
             Close Flight Inspector
           </Button>

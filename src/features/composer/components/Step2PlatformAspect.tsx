@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useAppStore } from "@/store";
 import { Platform, AspectRatio } from "@/types";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,8 @@ import {
   Share2,
   Smartphone,
   Tv,
+  Loader2,
+  Link2,
 } from "lucide-react";
 
 interface PlatformConfig {
@@ -119,11 +122,85 @@ const PLATFORM_CONFIGS: PlatformConfig[] = [
 
 export function Step2PlatformAspect() {
   const {
+    brands,
+    activeBrandId,
     selectedPlatforms,
     togglePlatformSelection,
     platformAspectRatios,
     setPlatformAspectRatio,
+    setCreateModalOpen,
   } = useAppStore();
+
+  const activeBrand = brands.find((b) => b.id === activeBrandId) || brands[0];
+  const [connectedPlatforms, setConnectedPlatforms] = useState<Set<Platform>>(new Set());
+  const [isLoadingConnected, setIsLoadingConnected] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    async function loadConnected() {
+      try {
+        const [metaRes, liRes, ytRes] = await Promise.all([
+          fetch("/api/meta/accounts", { cache: "no-store" }).catch(() => null),
+          fetch("/api/linkedin/accounts", { cache: "no-store" }).catch(() => null),
+          fetch("/api/youtube/accounts", { cache: "no-store" }).catch(() => null),
+        ]);
+
+        const nextSet = new Set<Platform>();
+
+        if (metaRes && metaRes.ok) {
+          const d = await metaRes.json().catch(() => null);
+          if (d?.success && Array.isArray(d.accounts)) {
+            d.accounts
+              .filter((a: any) => a.status === "CONNECTED")
+              .forEach((a: any) => {
+                if (a.platform === "FACEBOOK") nextSet.add("FACEBOOK");
+                if (a.platform === "INSTAGRAM") nextSet.add("INSTAGRAM");
+              });
+          }
+        }
+        if (liRes && liRes.ok) {
+          const d = await liRes.json().catch(() => null);
+          if (d?.success && Array.isArray(d.accounts) && d.accounts.some((a: any) => a.status === "CONNECTED")) {
+            nextSet.add("LINKEDIN");
+          }
+        }
+        if (ytRes && ytRes.ok) {
+          const d = await ytRes.json().catch(() => null);
+          if (d?.success && Array.isArray(d.accounts) && d.accounts.some((a: any) => a.status === "CONNECTED")) {
+            nextSet.add("YOUTUBE");
+          }
+        }
+
+        // Also honor any connected sandbox/store accounts on the active brand
+        (activeBrand?.socialAccounts || []).forEach((acc) => {
+          if (acc.isConnected) {
+            nextSet.add(acc.platform);
+          }
+        });
+
+        if (!active) return;
+        setConnectedPlatforms(nextSet);
+
+        // Deselect any currently selected platforms that are not connected
+        selectedPlatforms.forEach((p) => {
+          if (!nextSet.has(p)) {
+            togglePlatformSelection(p);
+          }
+        });
+      } finally {
+        if (active) setIsLoadingConnected(false);
+      }
+    }
+    loadConnected();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeBrand?.id]);
+
+  const visiblePlatformConfigs = PLATFORM_CONFIGS.filter((cfg) =>
+    connectedPlatforms.has(cfg.id)
+  );
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -132,13 +209,41 @@ export function Step2PlatformAspect() {
           <span>Step 2: Destination Platforms & Aspect Ratio Matrix</span>
         </h2>
         <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-          Select target social channels. Each platform auto-suggests optimal native resolutions, with user override.
+          Showing only your connected social media channels. Each platform auto-suggests optimal native resolutions.
         </p>
       </div>
 
-      {/* Grid of Platforms */}
+      {isLoadingConnected ? (
+        <div className="p-8 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/60 flex items-center justify-center gap-2 text-xs text-slate-500">
+          <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
+          <span>Checking connected social media accounts...</span>
+        </div>
+      ) : visiblePlatformConfigs.length === 0 ? (
+        <div className="p-8 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/60 text-center space-y-3">
+          <div className="h-11 w-11 mx-auto rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 flex items-center justify-center text-blue-600 dark:text-blue-400">
+            <Link2 className="h-5 w-5" />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              No Connected Social Accounts Found
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto mt-1">
+              Connect Facebook, Instagram, LinkedIn, or YouTube in the Social Media Hub first so they appear here for publishing.
+            </p>
+          </div>
+          <Link
+            href="/social-hub"
+            onClick={() => setCreateModalOpen(false)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2 transition-colors"
+          >
+            <Link2 className="h-3.5 w-3.5" />
+            <span>Go to Social Media Hub</span>
+          </Link>
+        </div>
+      ) : (
+      /* Grid of Connected Platforms */
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5">
-        {PLATFORM_CONFIGS.map((cfg) => {
+        {visiblePlatformConfigs.map((cfg) => {
           const isSelected = selectedPlatforms.includes(cfg.id);
           const isRestricted = cfg.capability === "RESTRICTED";
           const currentRatio = platformAspectRatios[cfg.id] || cfg.defaultRatio;
@@ -234,6 +339,7 @@ export function Step2PlatformAspect() {
           );
         })}
       </div>
+      )}
     </div>
   );
 }
