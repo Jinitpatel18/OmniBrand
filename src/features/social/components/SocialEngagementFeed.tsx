@@ -123,7 +123,7 @@ export function SocialEngagementFeed() {
     fetchLiveMetaFeed()
       .catch(() => undefined)
       .finally(() => setIsInitialLoading(false));
-  }, [fetchLiveMetaFeed]);
+  }, [fetchLiveMetaFeed, campaigns.length]);
 
   // Collect all published jobs across live Meta feed, campaigns, and store (deduplicated)
   const allPublishedJobs: PublishJobItem[] = React.useMemo(() => {
@@ -142,11 +142,12 @@ export function SocialEngagementFeed() {
     // 1. Real live posts from connected Meta accounts (Facebook Pages / Instagram)
     liveMetaJobs.forEach(pushUnique);
 
-    // 2. From campaigns (skip local placeholder FACEBOOK/INSTAGRAM jobs if live Meta feed already loaded)
+    // 2. From campaigns (skip only placeholder/dummy FB/IG jobs without a real postUrl when live Meta feed is loaded)
     const hasLiveMeta = liveMetaJobs.length > 0;
     campaigns.forEach((c) => {
       c.publishJobs?.forEach((job) => {
-        if (hasLiveMeta && (job.platform === "FACEBOOK" || job.platform === "INSTAGRAM")) {
+        const hasRealUrl = Boolean(job.metrics?.postUrl && /^https?:\/\//i.test(job.metrics.postUrl));
+        if (hasLiveMeta && (job.platform === "FACEBOOK" || job.platform === "INSTAGRAM") && !hasRealUrl) {
           return;
         }
         pushUnique(job);
@@ -155,7 +156,8 @@ export function SocialEngagementFeed() {
 
     // 3. From store publishJobs
     storeJobs.forEach((job) => {
-      if (hasLiveMeta && (job.platform === "FACEBOOK" || job.platform === "INSTAGRAM")) {
+      const hasRealUrl = Boolean(job.metrics?.postUrl && /^https?:\/\//i.test(job.metrics.postUrl));
+      if (hasLiveMeta && (job.platform === "FACEBOOK" || job.platform === "INSTAGRAM") && !hasRealUrl) {
         return;
       }
       pushUnique(job);
