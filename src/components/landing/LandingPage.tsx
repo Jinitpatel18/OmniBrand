@@ -740,6 +740,9 @@ export const LandingPage = ({ onGetStarted, onViewDemo }: LandingPageProps) => {
               <li><a href="#contact" className={`rounded hover:text-[#ffffff] ${focusRing}`}>Contact us</a></li>
               <li><a href={`mailto:${CONTACT_EMAIL}`} onClick={() => mailTo("footer")} className={`rounded font-semibold text-[#c8ff3d] hover:text-[#ffffff] ${focusRing}`}>Email: {CONTACT_EMAIL}</a></li>
               <li><a href="#faq" className={`rounded hover:text-[#ffffff] ${focusRing}`}>Help &amp; FAQ</a></li>
+              <li><a href="/privacy-policy" className={`rounded hover:text-[#ffffff] ${focusRing}`}>Privacy Policy</a></li>
+              <li><a href="/terms" className={`rounded hover:text-[#ffffff] ${focusRing}`}>Terms of Service</a></li>
+              <li><a href="/data-deletion" className={`rounded hover:text-[#ffffff] ${focusRing}`}>Data Deletion</a></li>
               <li><button onClick={getStarted} className={`rounded text-left hover:text-[#ffffff] ${focusRing}`}>Create a workspace</button></li>
               <li><a href="#top" className={`rounded hover:text-[#ffffff] ${focusRing}`}>Back to top ↑</a></li>
             </ul>

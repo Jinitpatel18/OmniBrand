@@ -13,6 +13,7 @@ const PUBLIC_API_PREFIXES = [
   "/api/webhooks",
   "/api/meta/callback",
   "/api/meta/webhook",
+  "/api/meta/data-deletion",
 ];
 
 export async function middleware(req: NextRequest) {
@@ -25,7 +26,8 @@ export async function middleware(req: NextRequest) {
     // second lock (covers shared/linked URLs). The public landing
     // ("/") stays indexable and gets no such header.
     const res = NextResponse.next();
-    if (pathname !== "/") {
+    const PUBLIC_INDEXABLE = new Set(["/", "/privacy-policy", "/terms", "/data-deletion"]);
+    if (!PUBLIC_INDEXABLE.has(pathname)) {
       res.headers.set("X-Robots-Tag", "noindex, nofollow");
     }
     return res;
