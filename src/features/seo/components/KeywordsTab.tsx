@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { useAppStore } from "@/store";
 import { SEED_45_KEYWORDS } from "@/lib/seed/seo-seed";
 import { TrackedKeywordItem, SearchIntent } from "@/types/seo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { toast } from "react-hot-toast";
 import {
   KeyRound,
   Search,
@@ -14,13 +16,98 @@ import {
   ExternalLink,
   Filter,
   Layers,
+  Plus,
+  Trash2,
 } from "lucide-react";
 
 export function KeywordsTab() {
+  const { brands, activeBrandId } = useAppStore();
+  const activeBrand = brands.find((b) => b.id === activeBrandId) || brands[0];
+
   const [keywords, setKeywords] = useState<TrackedKeywordItem[]>(SEED_45_KEYWORDS);
+  const [isDbBacked, setIsDbBacked] = useState(false);
+  const [newKeyword, setNewKeyword] = useState("");
+  const [newTargetUrl, setNewTargetUrl] = useState("");
+  const [isAdding, setIsAdding] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIntent, setSelectedIntent] = useState<SearchIntent | "ALL">("ALL");
   const [selectedDifficulty, setSelectedDifficulty] = useState<"ALL" | "EASY" | "MEDIUM" | "HARD">("ALL");
+
+  const loadDbKeywords = useCallback(async () => {
+    if (!activeBrand?.id) return;
+    try {
+      const res = await fetch(`/api/seo/keywords?brandId=${encodeURIComponent(activeBrand.id)}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => null);
+      if (data?.success && Array.isArray(data.keywords) && data.keywords.length > 0) {
+        setKeywords(data.keywords);
+        setIsDbBacked(true);
+      } else {
+        setIsDbBacked(false);
+      }
+    } catch {
+      // Keep baseline if offline
+    }
+  }, [activeBrand?.id]);
+
+  useEffect(() => {
+    loadDbKeywords();
+  }, [loadDbKeywords]);
+
+  const handleAddKeyword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newKeyword.trim() || !activeBrand?.id) return;
+    setIsAdding(true);
+    try {
+      const res = await fetch("/api/seo/keywords", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brandId: activeBrand.id,
+          keyword: newKeyword.trim(),
+          targetUrl: newTargetUrl.trim() || activeBrand.website || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success || !data?.keyword) {
+        throw new Error(data?.detail || data?.error || "Failed to save keyword");
+      }
+      setKeywords((prev) =>
+        isDbBacked ? [data.keyword, ...prev.filter((k) => k.id !== data.keyword.id)] : [data.keyword]
+      );
+      setIsDbBacked(true);
+      setNewKeyword("");
+      setNewTargetUrl("");
+      toast.success(`Tracking keyword "${data.keyword.keyword}" in Supabase`);
+    } catch (err: any) {
+      toast.error(err?.message || "Could not add keyword");
+    } finally {
+      setIsAdding(false);
+    }
+  };
+
+  const handleDeleteKeyword = async (kw: TrackedKeywordItem) => {
+    if (!activeBrand?.id) return;
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(kw.id);
+    try {
+      if (isUuid) {
+        const res = await fetch(
+          `/api/seo/keywords?id=${encodeURIComponent(kw.id)}&brandId=${encodeURIComponent(activeBrand.id)}`,
+          { method: "DELETE" }
+        );
+        if (!res.ok) {
+          const d = await res.json().catch(() => ({}));
+          throw new Error(d?.detail || d?.error || "Failed to delete keyword");
+        }
+      }
+      setKeywords((prev) => prev.filter((k) => k.id !== kw.id));
+      toast.success(`Removed "${kw.keyword}"`);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete keyword");
+    }
+  };
 
   const filtered = keywords.filter((kw) => {
     if (selectedIntent !== "ALL" && kw.intent !== selectedIntent) return false;
@@ -97,8 +184,10 @@ export function KeywordsTab() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl border border-white/10 glass-card">
           <span className="text-[11px] font-semibold text-slate-400 uppercase">Tracked Keywords</span>
-          <div className="text-2xl font-bold text-white font-mono mt-1">45 Active</div>
-          <span className="text-[10px] text-slate-500 font-mono">Continuous daily SERP monitoring</span>
+          <div className="text-2xl font-bold text-white font-mono mt-1">{keywords.length} Active</div>
+          <span className="text-[10px] text-slate-500 font-mono">
+            {isDbBacked ? "Synced with Supabase DB" : "Sample baseline (add keyword to track)"}
+          </span>
         </div>
         <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5">
           <span className="text-[11px] font-semibold text-emerald-400 uppercase">Top 3 Positions</span>
@@ -116,6 +205,31 @@ export function KeywordsTab() {
           <span className="text-[10px] text-cyan-400/80 font-mono">Positive SERP momentum</span>
         </div>
       </div>
+
+      {/* Add Keyword to Track Form */}
+      <form
+        onSubmit={handleAddKeyword}
+        className="p-4 rounded-2xl border border-white/10 glass-card flex flex-col sm:flex-row gap-2 items-stretch sm:items-center"
+      >
+        <input
+          type="text"
+          value={newKeyword}
+          onChange={(e) => setNewKeyword(e.target.value)}
+          placeholder="Add target keyword (e.g. clinic management software)..."
+          className="flex-1 rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+        />
+        <input
+          type="text"
+          value={newTargetUrl}
+          onChange={(e) => setNewTargetUrl(e.target.value)}
+          placeholder={activeBrand?.website || "Target URL (optional)"}
+          className="sm:w-64 rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+        />
+        <Button type="submit" variant="brand" size="sm" isLoading={isAdding}>
+          {!isAdding && <Plus className="h-3.5 w-3.5 mr-1" />}
+          <span>Track Keyword</span>
+        </Button>
+      </form>
 
       {/* Keywords Table Card */}
       <div className="rounded-2xl border border-white/10 glass-card overflow-hidden space-y-4 p-5">
@@ -188,6 +302,7 @@ export function KeywordsTab() {
                 <th className="py-2.5 px-3">INTENT</th>
                 <th className="py-2.5 px-3">TARGET URL</th>
                 <th className="py-2.5 px-3 text-right">TREND (10d)</th>
+                <th className="py-2.5 px-3 text-right">ACTION</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
@@ -253,6 +368,16 @@ export function KeywordsTab() {
                     </a>
                   </td>
                   <td className="py-3 px-3 text-right">{renderSparkline(kw.rankHistory)}</td>
+                  <td className="py-3 px-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteKeyword(kw)}
+                      title="Delete keyword"
+                      className="p-1 rounded text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>

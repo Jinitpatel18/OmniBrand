@@ -1,4 +1,4 @@
-import { SiteAuditIssueItem, AuditSeverity } from "@/types/seo";
+import { SiteAuditIssueItem, AuditSeverity, ContentOptimizationItem } from "@/types/seo";
 
 export interface CoreWebVitalsSummary {
   performanceScore: number | null;
@@ -815,5 +815,143 @@ export async function runLiveGeoAudit(args: {
     faqSchemaSuggestions: aiArtifacts?.faqs || fallbackFaqs,
     generatedLlmsTxt: hasLlmsTxt ? llmsRes.text : aiArtifacts?.llmsTxt || fallbackLlmsTxt,
     detectedSchemas,
+  };
+}
+
+export async function runLiveContentOptimization(args: {
+  url: string;
+  targetKeyword?: string;
+  brandName?: string;
+}): Promise<ContentOptimizationItem> {
+  const parsed = normalizePublicUrl(args.url);
+  const pageRes = await fetchWithTimeout(parsed.toString(), 12000);
+  const html = pageRes.text || "";
+
+  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  const currentTitle = (titleMatch?.[1] || "").replace(/\s+/g, " ").trim() || "(Missing <title>)";
+  const currentMeta =
+    extractMetaContent(html, "name", "description") || "(Missing meta description)";
+  const h1Count = (html.match(/<h1[\s>]/gi) || []).length;
+  const h2Count = (html.match(/<h2[\s>]/gi) || []).length;
+  const plainSnippet = stripTags(html).slice(0, 1500);
+  const brandName = args.brandName?.trim() || parsed.hostname.replace(/^www\./, "");
+  const kw = args.targetKeyword?.trim() || brandName;
+
+  const titleScore =
+    currentTitle === "(Missing <title>)"
+      ? 20
+      : currentTitle.length >= 30 && currentTitle.length <= 60
+      ? 90
+      : 65;
+  const metaScore =
+    currentMeta === "(Missing meta description)"
+      ? 20
+      : currentMeta.length >= 110 && currentMeta.length <= 160
+      ? 90
+      : 65;
+
+  let aiData: {
+    recommendedTitle?: string;
+    recommendedMeta?: string;
+    headingSuggestion?: string;
+    recommendedAnchors?: string[];
+    recommendedActions?: string[];
+    intentScore?: number;
+  } | null = null;
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (apiKey) {
+    try {
+      const prompt = `You are a Principal Technical SEO & Copywriting Strategist.
+Analyze this live webpage and return STRICT JSON only (no markdown fences):
+URL: ${pageRes.finalUrl}
+Brand: ${brandName}
+Target Keyword: ${kw}
+Current Title (${currentTitle.length} chars): ${currentTitle}
+Current Meta Description (${currentMeta.length} chars): ${currentMeta}
+H1 count: ${h1Count}, H2 count: ${h2Count}
+Page text snippet: ${plainSnippet}
+
+Return JSON:
+{
+  "intentScore": 84,
+  "recommendedTitle": "... (strictly 45-60 chars including target keyword)",
+  "recommendedMeta": "... (strictly 125-155 chars compelling CTA + keyword)",
+  "headingSuggestion": "1-2 sentence recommendation on H1/H2 hierarchy",
+  "recommendedAnchors": ["anchor 1", "anchor 2", "anchor 3"],
+  "recommendedActions": ["action 1", "action 2", "action 3"]
+}`;
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.3, maxOutputTokens: 800 },
+          }),
+        }
+      );
+      if (res.ok) {
+        const d: any = await res.json();
+        const raw = d?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        aiData = JSON.parse(raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim());
+      }
+    } catch {
+      aiData = null;
+    }
+  }
+
+  const headingsStatus: "OPTIMAL" | "ISSUE" =
+    h1Count === 1 && h2Count >= 2 ? "OPTIMAL" : "ISSUE";
+
+  return {
+    id: `opt-${Date.now()}`,
+    url: pageRes.finalUrl,
+    searchIntentAlignmentScore:
+      typeof aiData?.intentScore === "number"
+        ? Math.max(10, Math.min(100, Math.round(aiData.intentScore)))
+        : Math.round((titleScore + metaScore + (headingsStatus === "OPTIMAL" ? 90 : 55)) / 3),
+    titleTag: {
+      current: currentTitle,
+      recommended:
+        aiData?.recommendedTitle ||
+        `${kw} | ${brandName} — Smart Solutions & Platform`.slice(0, 60),
+      score: titleScore,
+    },
+    metaDescription: {
+      current: currentMeta,
+      recommended:
+        aiData?.recommendedMeta ||
+        `Discover ${kw} with ${brandName}. Streamline workflows, boost visibility, and get started in minutes.`,
+      score: metaScore,
+    },
+    headingsAnalysis: {
+      h1Count,
+      h2Count,
+      status: headingsStatus,
+      suggestion:
+        aiData?.headingSuggestion ||
+        (h1Count === 0
+          ? "Add one primary <h1> containing your target keyword and structure subsections with <h2> tags."
+          : h1Count > 1
+          ? `Reduce ${h1Count} <h1> tags to a single primary <h1> and use <h2> for sub-sections.`
+          : "Heading hierarchy has 1 primary <h1>. Ensure <h2> subheadings cover user FAQ intent."),
+    },
+    internalLinks: {
+      count: 0,
+      recommendedAnchors:
+        Array.isArray(aiData?.recommendedAnchors) && aiData.recommendedAnchors.length > 0
+          ? aiData.recommendedAnchors.slice(0, 4)
+          : [`${kw} platform`, `${brandName} features`, `get started with ${brandName}`],
+    },
+    recommendedActions:
+      Array.isArray(aiData?.recommendedActions) && aiData.recommendedActions.length > 0
+        ? aiData.recommendedActions.slice(0, 4)
+        : [
+            `Update <title> tag to 45–60 characters featuring "${kw}".`,
+            "Expand <meta name=\"description\"> to 125–155 characters with a clear CTA.",
+            "Add FAQPage JSON-LD schema and descriptive <h2> subheadings.",
+          ],
   };
 }
