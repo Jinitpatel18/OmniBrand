@@ -19,6 +19,9 @@ import {
   Link2,
   RefreshCw,
   Unplug,
+  Globe,
+  ChevronDown,
+  Check,
 } from "lucide-react";
 
 const SAMPLE_QUERIES: GscQueryItem[] = [
@@ -42,6 +45,7 @@ export function SearchConsoleTab() {
   const [connected, setConnected] = useState(false);
   const [sites, setSites] = useState<Array<{ siteUrl: string; permissionLevel: string }>>([]);
   const [selectedSite, setSelectedSite] = useState<string>("");
+  const [siteMenuOpen, setSiteMenuOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [apiError, setApiError] = useState<string | null>(null);
   const [topQueries, setTopQueries] = useState<GscQueryItem[]>(SAMPLE_QUERIES);
@@ -113,20 +117,62 @@ export function SearchConsoleTab() {
             {connected ? "LIVE GSC" : "SAMPLE BASELINE"}
           </span>
           {connected && sites.length > 0 && (
-            <select
-              value={selectedSite}
-              onChange={(e) => {
-                setSelectedSite(e.target.value);
-                fetchGscData(e.target.value);
-              }}
-              className="rounded-lg border border-white/15 bg-slate-950 px-2.5 py-1 text-xs text-white"
-            >
-              {sites.map((s) => (
-                <option key={s.siteUrl} value={s.siteUrl}>
-                  {s.siteUrl}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setSiteMenuOpen((o) => !o)}
+                className="flex items-center gap-2 rounded-xl border border-white/15 bg-slate-950/90 hover:border-blue-400/50 hover:bg-slate-900 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+              >
+                <Globe className="h-3.5 w-3.5 text-blue-400 shrink-0" />
+                <span className="font-mono truncate max-w-[240px]">
+                  {selectedSite || sites[0].siteUrl}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-150 ${
+                    siteMenuOpen ? "rotate-180 text-blue-400" : ""
+                  }`}
+                />
+              </button>
+
+              {siteMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-20"
+                    onClick={() => setSiteMenuOpen(false)}
+                  />
+                  <div className="absolute left-0 mt-2 w-72 rounded-xl border border-white/15 bg-slate-950/95 backdrop-blur-xl shadow-2xl p-1.5 z-30 space-y-0.5 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-slate-500">
+                      Verified Search Console Properties ({sites.length})
+                    </div>
+                    {sites.map((s) => {
+                      const isActive = s.siteUrl === selectedSite;
+                      return (
+                        <button
+                          key={s.siteUrl}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSite(s.siteUrl);
+                            setSiteMenuOpen(false);
+                            fetchGscData(s.siteUrl);
+                          }}
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-left text-xs transition-colors ${
+                            isActive
+                              ? "bg-blue-500/15 text-blue-300 font-semibold"
+                              : "text-slate-300 hover:bg-white/5 hover:text-white"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Globe className="h-3.5 w-3.5 text-blue-400 shrink-0" />
+                            <span className="font-mono truncate">{s.siteUrl}</span>
+                          </div>
+                          {isActive && <Check className="h-3.5 w-3.5 text-blue-400 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
           )}
         </div>
 
