@@ -17,7 +17,7 @@ export const runtime = "nodejs";
  * GET /api/seo/google/callback?code&state (public — protected by signed state)
  */
 export async function GET(req: NextRequest) {
-  const { appUrl, redirectUri } = getGoogleSeoConfig();
+  const { appUrl, redirectUri } = getGoogleSeoConfig(req.nextUrl.origin);
   const fail = (reason: string) =>
     NextResponse.redirect(`${appUrl}/seo-geo?google_seo_error=${encodeURIComponent(reason)}`);
 

@@ -7,8 +7,12 @@ export const GOOGLE_SEO_OAUTH_SCOPES = [
   "https://www.googleapis.com/auth/analytics.readonly",
 ] as const;
 
-export function getGoogleSeoConfig() {
-  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
+export function getGoogleSeoConfig(originOverride?: string) {
+  const appUrl = (
+    originOverride ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    "http://localhost:3000"
+  ).replace(/\/$/, "");
   return {
     clientId: process.env.GOOGLE_CLIENT_ID || "",
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",

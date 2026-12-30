@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (!UUID_RE.test(workspaceId)) {
-      const { appUrl } = getGoogleSeoConfig();
+      const { appUrl } = getGoogleSeoConfig(req.nextUrl.origin);
       return NextResponse.redirect(`${appUrl}/seo-geo?google_seo_error=sign_in_required`);
     }
 
@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
       organizationId,
     });
 
-    const { clientId, redirectUri } = getGoogleSeoConfig();
+    const { clientId, redirectUri } = getGoogleSeoConfig(req.nextUrl.origin);
     const dialog = new URL("https://accounts.google.com/o/oauth2/v2/auth");
     dialog.searchParams.set("client_id", clientId);
     dialog.searchParams.set("redirect_uri", redirectUri);
