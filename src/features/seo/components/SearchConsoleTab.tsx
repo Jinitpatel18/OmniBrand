@@ -1,12 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
-import {
-  SEED_90_SEARCH_METRICS,
-} from "@/lib/seed/seo-seed";
+import React, { useCallback, useEffect, useState } from "react";
 import { GscQueryItem, GscPageItem } from "@/types/seo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { toast } from "react-hot-toast";
 import {
   Search,
   Eye,
@@ -18,42 +16,134 @@ import {
   ArrowUp,
   ArrowDown,
   Minus,
+  Link2,
+  RefreshCw,
+  Unplug,
 } from "lucide-react";
+
+const SAMPLE_QUERIES: GscQueryItem[] = [
+  { id: "q1", query: "whatsapp business api marketing automation", clicks: 4210, impressions: 38400, ctr: 10.96, position: 1.2, previousPosition: 2.1, movement: 1 },
+  { id: "q2", query: "omnichannel marketing platform enterprise", clicks: 3680, impressions: 48900, ctr: 7.52, position: 2.8, previousPosition: 4.5, movement: 2 },
+  { id: "q3", query: "rcs messaging for business", clicks: 2950, impressions: 32000, ctr: 9.21, position: 1.4, previousPosition: 1.4, movement: 0 },
+  { id: "q4", query: "effort vs outcome marketing matrix", clicks: 2410, impressions: 18500, ctr: 13.02, position: 1.0, previousPosition: 1.0, movement: 0 },
+  { id: "q5", query: "multi touch attribution model comparison", clicks: 2180, impressions: 42000, ctr: 5.19, position: 3.6, previousPosition: 5.2, movement: 2 },
+];
+
+const SAMPLE_PAGES: GscPageItem[] = [
+  { id: "p1", url: "https://omnibrand.io/channels/whatsapp", clicks: 6840, impressions: 58000, ctr: 11.79, position: 1.4, indexStatus: "INDEXED" },
+  { id: "p2", url: "https://omnibrand.io/platform/omnichannel", clicks: 5920, impressions: 72000, ctr: 8.22, position: 2.2, indexStatus: "INDEXED" },
+  { id: "p3", url: "https://omnibrand.io/blog/effort-outcome-matrix", clicks: 4250, impressions: 31000, ctr: 13.71, position: 1.0, indexStatus: "INDEXED" },
+  { id: "p4", url: "https://omnibrand.io/analytics/attribution", clicks: 3890, impressions: 64000, ctr: 6.07, position: 3.1, indexStatus: "INDEXED" },
+];
 
 export function SearchConsoleTab() {
   const [subTab, setSubTab] = useState<"QUERIES" | "PAGES">("QUERIES");
   const [metricFilter, setMetricFilter] = useState<"CLICKS" | "IMPRESSIONS" | "CTR" | "POSITION">("CLICKS");
+  const [connected, setConnected] = useState(false);
+  const [sites, setSites] = useState<Array<{ siteUrl: string; permissionLevel: string }>>([]);
+  const [selectedSite, setSelectedSite] = useState<string>("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [topQueries, setTopQueries] = useState<GscQueryItem[]>(SAMPLE_QUERIES);
+  const [topPages, setTopPages] = useState<GscPageItem[]>(SAMPLE_PAGES);
+  const [timeseries, setTimeseries] = useState<
+    Array<{ date: string; clicks: number; impressions: number; ctr: number; position: number }>
+  >([]);
 
-  // Mock Top 15 Search Console Queries
-  const topQueries: GscQueryItem[] = [
-    { id: "q1", query: "whatsapp business api marketing automation", clicks: 4210, impressions: 38400, ctr: 10.96, position: 1.2, previousPosition: 2.1, movement: 1 },
-    { id: "q2", query: "omnichannel marketing platform enterprise", clicks: 3680, impressions: 48900, ctr: 7.52, position: 2.8, previousPosition: 4.5, movement: 2 },
-    { id: "q3", query: "rcs messaging for business", clicks: 2950, impressions: 32000, ctr: 9.21, position: 1.4, previousPosition: 1.4, movement: 0 },
-    { id: "q4", query: "effort vs outcome marketing matrix", clicks: 2410, impressions: 18500, ctr: 13.02, position: 1.0, previousPosition: 1.0, movement: 0 },
-    { id: "q5", query: "multi touch attribution model comparison", clicks: 2180, impressions: 42000, ctr: 5.19, position: 3.6, previousPosition: 5.2, movement: 2 },
-    { id: "q6", query: "ai social media auto scheduler", clicks: 1940, impressions: 34500, ctr: 5.62, position: 4.2, previousPosition: 6.0, movement: 2 },
-    { id: "q7", query: "whatsapp 24 hour service window rules", clicks: 1820, impressions: 16800, ctr: 10.83, position: 1.1, previousPosition: 1.8, movement: 1 },
-    { id: "q8", query: "roas vs roi marketing difference", clicks: 1640, impressions: 29000, ctr: 5.65, position: 2.4, previousPosition: 3.5, movement: 1 },
-    { id: "q9", query: "generative engine optimization software", clicks: 1480, impressions: 22400, ctr: 6.60, position: 2.1, previousPosition: 4.8, movement: 3 },
-    { id: "q10", query: "ayrshare social posting api", clicks: 1290, impressions: 14200, ctr: 9.08, position: 2.9, previousPosition: 3.0, movement: 0 },
-    { id: "q11", query: "lead scoring algorithm for whatsapp", clicks: 1120, impressions: 18900, ctr: 5.92, position: 5.1, previousPosition: 4.8, movement: -1 },
-    { id: "q12", query: "omnibrand os pricing", clicks: 980, impressions: 4200, ctr: 23.33, position: 1.0, previousPosition: 1.0, movement: 0 },
-  ];
+  const fetchGscData = useCallback(async (siteOverride?: string) => {
+    setIsLoading(true);
+    try {
+      const qs = siteOverride ? `?siteUrl=${encodeURIComponent(siteOverride)}` : "";
+      const res = await fetch(`/api/seo/gsc${qs}`, { cache: "no-store" });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data.connected) {
+        setConnected(true);
+        setSites(data.sites || []);
+        if (data.siteUrl) setSelectedSite(data.siteUrl);
+        if (Array.isArray(data.topQueries)) setTopQueries(data.topQueries);
+        if (Array.isArray(data.topPages)) setTopPages(data.topPages);
+        if (Array.isArray(data.timeseries)) setTimeseries(data.timeseries);
+      } else {
+        setConnected(false);
+      }
+    } catch {
+      setConnected(false);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
-  // Top 10 Landing Pages
-  const topPages: GscPageItem[] = [
-    { id: "p1", url: "https://omnibrand.io/channels/whatsapp", clicks: 6840, impressions: 58000, ctr: 11.79, position: 1.4, indexStatus: "INDEXED" },
-    { id: "p2", url: "https://omnibrand.io/platform/omnichannel", clicks: 5920, impressions: 72000, ctr: 8.22, position: 2.2, indexStatus: "INDEXED" },
-    { id: "p3", url: "https://omnibrand.io/blog/effort-outcome-matrix", clicks: 4250, impressions: 31000, ctr: 13.71, position: 1.0, indexStatus: "INDEXED" },
-    { id: "p4", url: "https://omnibrand.io/analytics/attribution", clicks: 3890, impressions: 64000, ctr: 6.07, position: 3.1, indexStatus: "INDEXED" },
-    { id: "p5", url: "https://omnibrand.io/channels/rcs", clicks: 3410, impressions: 39000, ctr: 8.74, position: 1.8, indexStatus: "INDEXED" },
-    { id: "p6", url: "https://omnibrand.io/ai-agent-centre", clicks: 2840, impressions: 48000, ctr: 5.91, position: 3.8, indexStatus: "INDEXED" },
-    { id: "p7", url: "https://omnibrand.io/blog/roas-vs-roi", clicks: 2190, impressions: 38000, ctr: 5.76, position: 2.9, indexStatus: "INDEXED" },
-    { id: "p8", url: "https://omnibrand.io/guides/whatsapp-rules", clicks: 1980, impressions: 22000, ctr: 9.00, position: 1.5, indexStatus: "INDEXED" },
-  ];
+  useEffect(() => {
+    fetchGscData();
+  }, [fetchGscData]);
+
+  const handleDisconnect = async () => {
+    await fetch("/api/seo/google/status", { method: "DELETE" });
+    setConnected(false);
+    setSites([]);
+    setTimeseries([]);
+    setTopQueries(SAMPLE_QUERIES);
+    setTopPages(SAMPLE_PAGES);
+    toast.success("Disconnected Google Search Console & GA4");
+  };
 
   return (
     <div className="space-y-6">
+      {/* Google Search Console OAuth Connection Bar */}
+      <div className="p-4 rounded-2xl border border-blue-500/20 bg-slate-900/60 glass-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Search className="h-4 w-4 text-blue-400" />
+          <span className="text-xs font-bold text-white">Google Search Console</span>
+          <span
+            className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold ${
+              connected
+                ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                : "bg-slate-700/50 text-slate-300 border border-white/10"
+            }`}
+          >
+            {connected ? "LIVE GSC" : "SAMPLE BASELINE"}
+          </span>
+          {connected && sites.length > 0 && (
+            <select
+              value={selectedSite}
+              onChange={(e) => {
+                setSelectedSite(e.target.value);
+                fetchGscData(e.target.value);
+              }}
+              className="rounded-lg border border-white/15 bg-slate-950 px-2.5 py-1 text-xs text-white"
+            >
+              {sites.map((s) => (
+                <option key={s.siteUrl} value={s.siteUrl}>
+                  {s.siteUrl}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {connected ? (
+            <>
+              <Button size="sm" variant="outline" onClick={() => fetchGscData(selectedSite)} isLoading={isLoading}>
+                <RefreshCw className="h-3.5 w-3.5 mr-1" />
+                <span>Sync GSC</span>
+              </Button>
+              <Button size="sm" variant="ghost" onClick={handleDisconnect} className="text-rose-400 hover:text-rose-300">
+                <Unplug className="h-3.5 w-3.5 mr-1" />
+                <span>Disconnect</span>
+              </Button>
+            </>
+          ) : (
+            <a
+              href="/api/seo/google/connect"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 transition-colors"
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              <span>Connect Google Search Console &amp; GA4</span>
+            </a>
+          )}
+        </div>
+      </div>
+
       {/* 90-Day GSC Trend Visualizer */}
       <div className="p-5 rounded-2xl border border-white/10 glass-card space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -86,34 +176,53 @@ export function SearchConsoleTab() {
 
         {/* 90-Day SVG Visual Area */}
         <div className="h-44 w-full flex items-end gap-1 pt-6 pb-2 px-2 border-b border-white/10">
-          {Array.from({ length: 45 }).map((_, idx) => {
-            const progress = idx / 45;
-            let val = 30 + progress * 55 + ((idx * 5) % 15);
-            if (metricFilter === "POSITION") {
-              // Position: lower is better (top of chart)
-              val = 80 - progress * 40 - ((idx * 3) % 10);
-            }
+          {(() => {
+            const chartPoints =
+              connected && timeseries.length > 0
+                ? timeseries.slice(-45).map((pt) => {
+                    const raw =
+                      metricFilter === "CLICKS"
+                        ? pt.clicks
+                        : metricFilter === "IMPRESSIONS"
+                        ? pt.impressions
+                        : metricFilter === "CTR"
+                        ? pt.ctr
+                        : pt.position;
+                    return { label: `${pt.date}: ${raw}`, raw };
+                  })
+                : Array.from({ length: 45 }).map((_, idx) => {
+                    const progress = idx / 45;
+                    let raw = Math.round(30 + progress * 55 + ((idx * 5) % 15));
+                    if (metricFilter === "POSITION") {
+                      raw = Math.round(80 - progress * 40 - ((idx * 3) % 10));
+                    }
+                    return { label: `${metricFilter}: ${raw}`, raw };
+                  });
+            const maxRaw = Math.max(1, ...chartPoints.map((p) => p.raw));
 
-            return (
-              <div key={idx} className="flex-1 flex flex-col justify-end items-center h-full group relative">
-                <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-slate-950 border border-white/20 p-1 rounded text-[10px] whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-20 pointer-events-none">
-                  {metricFilter}: {Math.round(val)}
+            return chartPoints.map((pt, idx) => {
+              const heightPct = Math.max(8, Math.round((pt.raw / maxRaw) * 100));
+              return (
+                <div key={idx} className="flex-1 flex flex-col justify-end items-center h-full group relative">
+                  <div className="absolute -top-10 left-1/2 -translate-x-1/2 bg-slate-950 border border-white/20 p-1 rounded text-[10px] whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-20 pointer-events-none">
+                    {pt.label}
+                  </div>
+                  <div
+                    className={`w-full rounded-t-sm transition-all duration-300 ${
+                      metricFilter === "CLICKS"
+                        ? "bg-blue-500/80 group-hover:bg-blue-400"
+                        : metricFilter === "IMPRESSIONS"
+                        ? "bg-indigo-500/80 group-hover:bg-indigo-400"
+                        : metricFilter === "CTR"
+                        ? "bg-emerald-500/80 group-hover:bg-emerald-400"
+                        : "bg-amber-500/80 group-hover:bg-amber-400"
+                    }`}
+                    style={{ height: `${heightPct}%` }}
+                  />
                 </div>
-                <div
-                  className={`w-full rounded-t-sm transition-all duration-300 ${
-                    metricFilter === "CLICKS"
-                      ? "bg-blue-500/80 group-hover:bg-blue-400"
-                      : metricFilter === "IMPRESSIONS"
-                      ? "bg-indigo-500/80 group-hover:bg-indigo-400"
-                      : metricFilter === "CTR"
-                      ? "bg-emerald-500/80 group-hover:bg-emerald-400"
-                      : "bg-amber-500/80 group-hover:bg-amber-400"
-                  }`}
-                  style={{ height: `${val}%` }}
-                />
-              </div>
-            );
-          })}
+              );
+            });
+          })()}
         </div>
         <div className="flex justify-between text-[10px] text-slate-500 font-mono px-2">
           <span>90 Days Ago</span>
@@ -149,7 +258,7 @@ export function SearchConsoleTab() {
           </div>
 
           <span className="text-xs font-mono text-slate-400">
-            {subTab === "QUERIES" ? "12 Top Organic Queries" : "8 Top URLs"}
+            {subTab === "QUERIES" ? `${topQueries.length} Top Organic Queries` : `${topPages.length} Top URLs`}
           </span>
         </div>
 

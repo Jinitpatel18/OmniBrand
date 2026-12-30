@@ -16,6 +16,7 @@ const PUBLIC_API_PREFIXES = [
   "/api/meta/data-deletion",
   "/api/linkedin/callback",
   "/api/youtube/callback",
+  "/api/seo/google/callback",
 ];
 
 export async function middleware(req: NextRequest) {

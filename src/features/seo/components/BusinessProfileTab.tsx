@@ -8,6 +8,7 @@ import {
 import { GbpReviewItem } from "@/types/seo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { toast } from "react-hot-toast";
 import {
   MapPin,
   Star,
@@ -20,6 +21,7 @@ import {
   X,
   Sparkles,
   TrendingUp,
+  Info,
 } from "lucide-react";
 
 export function BusinessProfileTab() {
@@ -70,7 +72,7 @@ export function BusinessProfileTab() {
       )
     );
     setActiveReviewForReply(null);
-    alert("Reply submitted to Google Business Profile API successfully!");
+    toast.success("Reply saved in baseline view (Google Business Profile API approval required for live posting).");
   };
 
   const renderStars = (rating: number) => {

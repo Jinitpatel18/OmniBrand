@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Ga4ChannelItem, Ga4LandingPageItem } from "@/types/seo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { toast } from "react-hot-toast";
 import {
   BarChart,
   Users,
@@ -12,32 +13,132 @@ import {
   ExternalLink,
   Target,
   ArrowUpDown,
+  Link2,
+  RefreshCw,
+  Unplug,
 } from "lucide-react";
 
-export function Analytics4Tab() {
-  const channelData: Ga4ChannelItem[] = [
-    { id: "c1", channelGroup: "Organic Search", sessions: 54200, engagementRate: 64.2, conversions: 2180, revenue: 142000, bounceRate: 35.8 },
-    { id: "c2", channelGroup: "Paid Search (Google Ads)", sessions: 38400, engagementRate: 58.5, conversions: 1840, revenue: 118400, bounceRate: 41.5 },
-    { id: "c3", channelGroup: "Direct Traffic", sessions: 28900, engagementRate: 72.1, conversions: 1420, revenue: 84500, bounceRate: 27.9 },
-    { id: "c4", channelGroup: "Organic Social", sessions: 24500, engagementRate: 51.4, conversions: 890, revenue: 46200, bounceRate: 48.6 },
-    { id: "c5", channelGroup: "Email Newsletter & Sequences", sessions: 19800, engagementRate: 78.6, conversions: 1240, revenue: 68400, bounceRate: 21.4 },
-    { id: "c6", channelGroup: "Referral & Backlinks", sessions: 11200, engagementRate: 61.0, conversions: 480, revenue: 26800, bounceRate: 39.0 },
-  ];
+const SAMPLE_CHANNELS: Ga4ChannelItem[] = [
+  { id: "c1", channelGroup: "Organic Search", sessions: 54200, engagementRate: 64.2, conversions: 2180, revenue: 142000, bounceRate: 35.8 },
+  { id: "c2", channelGroup: "Paid Search (Google Ads)", sessions: 38400, engagementRate: 58.5, conversions: 1840, revenue: 118400, bounceRate: 41.5 },
+  { id: "c3", channelGroup: "Direct Traffic", sessions: 28900, engagementRate: 72.1, conversions: 1420, revenue: 84500, bounceRate: 27.9 },
+  { id: "c4", channelGroup: "Organic Social", sessions: 24500, engagementRate: 51.4, conversions: 890, revenue: 46200, bounceRate: 48.6 },
+];
 
-  const landingPages: Ga4LandingPageItem[] = [
-    { id: "lp1", path: "/platform/omnichannel", title: "Omnichannel Marketing Platform", sessions: 32400, avgEngagementTime: "2m 48s", bounceRate: 32.4, conversions: 1420 },
-    { id: "lp2", path: "/channels/whatsapp", title: "WhatsApp Business API Marketing", sessions: 28500, avgEngagementTime: "3m 15s", bounceRate: 28.1, conversions: 1680 },
-    { id: "lp3", path: "/pricing", title: "Transparent SaaS Pricing & Plans", sessions: 22100, avgEngagementTime: "1m 55s", bounceRate: 34.0, conversions: 1140 },
-    { id: "lp4", path: "/blog/effort-outcome-matrix", title: "Effort vs Outcome Marketing Matrix", sessions: 18900, avgEngagementTime: "4m 12s", bounceRate: 24.5, conversions: 890 },
-    { id: "lp5", path: "/ai-agent-centre", title: "Autonomous Marketing AI Agents", sessions: 16400, avgEngagementTime: "3m 40s", bounceRate: 31.8, conversions: 740 },
-    { id: "lp6", path: "/channels/rcs", title: "RCS Enterprise Messaging Hub", sessions: 12800, avgEngagementTime: "2m 20s", bounceRate: 38.2, conversions: 460 },
-  ];
+const SAMPLE_PAGES: Ga4LandingPageItem[] = [
+  { id: "lp1", path: "/platform/omnichannel", title: "Omnichannel Marketing Platform", sessions: 32400, avgEngagementTime: "2m 48s", bounceRate: 32.4, conversions: 1420 },
+  { id: "lp2", path: "/channels/whatsapp", title: "WhatsApp Business API Marketing", sessions: 28500, avgEngagementTime: "3m 15s", bounceRate: 28.1, conversions: 1680 },
+  { id: "lp3", path: "/pricing", title: "Transparent SaaS Pricing & Plans", sessions: 22100, avgEngagementTime: "1m 55s", bounceRate: 34.0, conversions: 1140 },
+];
+
+export function Analytics4Tab() {
+  const [connected, setConnected] = useState(false);
+  const [properties, setProperties] = useState<Array<{ propertyId: string; displayName: string }>>([]);
+  const [selectedProperty, setSelectedProperty] = useState<string>("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [channelData, setChannelData] = useState<Ga4ChannelItem[]>(SAMPLE_CHANNELS);
+  const [landingPages, setLandingPages] = useState<Ga4LandingPageItem[]>(SAMPLE_PAGES);
+
+  const fetchGa4Data = useCallback(async (propOverride?: string) => {
+    setIsLoading(true);
+    try {
+      const qs = propOverride ? `?propertyId=${encodeURIComponent(propOverride)}` : "";
+      const res = await fetch(`/api/seo/ga4${qs}`, { cache: "no-store" });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data.connected) {
+        setConnected(true);
+        setProperties(data.properties || []);
+        if (data.propertyId) setSelectedProperty(data.propertyId);
+        if (Array.isArray(data.channels) && data.channels.length > 0) setChannelData(data.channels);
+        if (Array.isArray(data.landingPages) && data.landingPages.length > 0) setLandingPages(data.landingPages);
+      } else {
+        setConnected(false);
+      }
+    } catch {
+      setConnected(false);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchGa4Data();
+  }, [fetchGa4Data]);
+
+  const handleDisconnect = async () => {
+    await fetch("/api/seo/google/status", { method: "DELETE" });
+    setConnected(false);
+    setProperties([]);
+    setChannelData(SAMPLE_CHANNELS);
+    setLandingPages(SAMPLE_PAGES);
+    toast.success("Disconnected Google Analytics 4 & Search Console");
+  };
 
   const totalSessions = channelData.reduce((acc, curr) => acc + curr.sessions, 0);
   const totalConversions = channelData.reduce((acc, curr) => acc + curr.conversions, 0);
+  const avgBounce =
+    channelData.length > 0
+      ? (channelData.reduce((acc, curr) => acc + curr.bounceRate, 0) / channelData.length).toFixed(1)
+      : "0.0";
 
   return (
     <div className="space-y-6">
+      {/* GA4 OAuth Connection Bar */}
+      <div className="p-4 rounded-2xl border border-indigo-500/20 bg-slate-900/60 glass-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <BarChart className="h-4 w-4 text-indigo-400" />
+          <span className="text-xs font-bold text-white">Google Analytics 4 (GA4)</span>
+          <span
+            className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold ${
+              connected
+                ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                : "bg-slate-700/50 text-slate-300 border border-white/10"
+            }`}
+          >
+            {connected ? "LIVE GA4" : "SAMPLE BASELINE"}
+          </span>
+          {connected && properties.length > 0 && (
+            <select
+              value={selectedProperty}
+              onChange={(e) => {
+                setSelectedProperty(e.target.value);
+                fetchGa4Data(e.target.value);
+              }}
+              className="rounded-lg border border-white/15 bg-slate-950 px-2.5 py-1 text-xs text-white"
+            >
+              {properties.map((p) => (
+                <option key={p.propertyId} value={p.propertyId}>
+                  {p.displayName}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          {connected ? (
+            <>
+              <Button size="sm" variant="outline" onClick={() => fetchGa4Data(selectedProperty)} isLoading={isLoading}>
+                <RefreshCw className="h-3.5 w-3.5 mr-1" />
+                <span>Sync GA4</span>
+              </Button>
+              <Button size="sm" variant="ghost" onClick={handleDisconnect} className="text-rose-400 hover:text-rose-300">
+                <Unplug className="h-3.5 w-3.5 mr-1" />
+                <span>Disconnect</span>
+              </Button>
+            </>
+          ) : (
+            <a
+              href="/api/seo/google/connect"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 transition-colors"
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              <span>Connect Google Analytics 4</span>
+            </a>
+          )}
+        </div>
+      </div>
+
       {/* GA4 Macro Metrics */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl border border-white/10 glass-card">
@@ -67,9 +168,11 @@ export function Analytics4Tab() {
         <div className="p-4 rounded-xl border border-white/10 glass-card">
           <span className="text-[11px] font-semibold text-slate-400 uppercase">GA4 Bounce Rate</span>
           <div className="text-2xl font-bold text-indigo-400 font-mono mt-1">
-            34.2%
+            {avgBounce}%
           </div>
-          <span className="text-[10px] text-emerald-400 font-mono">-4.1% improvement</span>
+          <span className="text-[10px] text-emerald-400 font-mono">
+            {connected ? "Live 90-day average" : "-4.1% improvement"}
+          </span>
         </div>
       </div>
 
