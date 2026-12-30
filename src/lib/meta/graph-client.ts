@@ -208,6 +208,31 @@ export interface InstagramPublishResult {
   permalink?: string;
 }
 
+const INSTAGRAM_MAX_CAPTION_LENGTH = 2200;
+
+/**
+ * Instagram Graph API enforces a strict 2,200-character limit on captions
+ * (error 36004). Trim cleanly while preserving trailing hashtags if possible.
+ */
+function clampInstagramCaption(raw: string, maxLen = INSTAGRAM_MAX_CAPTION_LENGTH): string {
+  const text = (raw || "").trim();
+  if (text.length <= maxLen) return text;
+
+  const tagBlockIdx = text.lastIndexOf("\n\n#");
+  if (tagBlockIdx > 0) {
+    const body = text.slice(0, tagBlockIdx).trim();
+    const tags = text.slice(tagBlockIdx).trim();
+    const reserve = tags.length + 5; // "\n\n" + "..."
+    if (reserve < maxLen - 50) {
+      const allowedBodyLen = maxLen - reserve;
+      const trimmedBody = body.slice(0, allowedBodyLen).trimEnd();
+      return `${trimmedBody}...\n\n${tags}`.slice(0, maxLen);
+    }
+  }
+
+  return `${text.slice(0, maxLen - 3).trimEnd()}...`;
+}
+
 export async function publishToInstagram(args: {
   igUserId: string;
   accessToken: string;
@@ -216,6 +241,7 @@ export async function publishToInstagram(args: {
   isVideo?: boolean;
 }): Promise<InstagramPublishResult> {
   const { igUserId, accessToken, caption, mediaUrls } = args;
+  const safeCaption = clampInstagramCaption(caption);
   const imageUrl = mediaUrls?.find((u) => /\.(png|jpe?g|webp)(\?.*)?$/i.test(u)) || mediaUrls?.[0];
   if (!imageUrl) {
     throw new MetaApiError("Instagram publishing requires a publicly reachable image URL (mediaUrls).");
@@ -225,7 +251,7 @@ export async function publishToInstagram(args: {
   const container = await graphFetch<{ id: string }>(`/${igUserId}/media`, {
     method: "POST",
     accessToken,
-    body: { image_url: imageUrl, caption },
+    body: { image_url: imageUrl, caption: safeCaption },
   });
 
   // Step 2: poll processing status (images are usually instant)
