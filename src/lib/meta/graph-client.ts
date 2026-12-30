@@ -208,29 +208,41 @@ export interface InstagramPublishResult {
   permalink?: string;
 }
 
-const INSTAGRAM_MAX_CAPTION_LENGTH = 2200;
+const INSTAGRAM_MAX_CAPTION_LENGTH = 2000;
+const INSTAGRAM_MAX_HASHTAGS = 30;
 
 /**
- * Instagram Graph API enforces a strict 2,200-character limit on captions
- * (error 36004). Trim cleanly while preserving trailing hashtags if possible.
+ * Instagram Graph API enforces a strict 2,200-character limit and max 30 hashtags
+ * on captions (error 36004). Trim cleanly (surrogate-pair safe) to 2,000 chars
+ * while preserving up to 30 trailing hashtags.
  */
 function clampInstagramCaption(raw: string, maxLen = INSTAGRAM_MAX_CAPTION_LENGTH): string {
-  const text = (raw || "").trim();
-  if (text.length <= maxLen) return text;
+  let text = (raw || "").trim();
+
+  // Enforce max 30 hashtags
+  let hashCount = 0;
+  text = text.replace(/#[A-Za-z0-9_]+/g, (tag) => {
+    hashCount += 1;
+    return hashCount <= INSTAGRAM_MAX_HASHTAGS ? tag : "";
+  }).replace(/[ \t]{2,}/g, " ").trim();
+
+  const chars = Array.from(text);
+  if (chars.length <= maxLen) return text;
 
   const tagBlockIdx = text.lastIndexOf("\n\n#");
   if (tagBlockIdx > 0) {
-    const body = text.slice(0, tagBlockIdx).trim();
+    const bodyChars = Array.from(text.slice(0, tagBlockIdx).trim());
     const tags = text.slice(tagBlockIdx).trim();
-    const reserve = tags.length + 5; // "\n\n" + "..."
+    const tagChars = Array.from(tags);
+    const reserve = tagChars.length + 5; // "\n\n" + "..."
     if (reserve < maxLen - 50) {
       const allowedBodyLen = maxLen - reserve;
-      const trimmedBody = body.slice(0, allowedBodyLen).trimEnd();
-      return `${trimmedBody}...\n\n${tags}`.slice(0, maxLen);
+      const trimmedBody = bodyChars.slice(0, allowedBodyLen).join("").trimEnd();
+      return `${trimmedBody}...\n\n${tags}`;
     }
   }
 
-  return `${text.slice(0, maxLen - 3).trimEnd()}...`;
+  return `${chars.slice(0, maxLen - 3).join("").trimEnd()}...`;
 }
 
 export async function publishToInstagram(args: {
