@@ -95,7 +95,7 @@ export function Analytics4Tab() {
   return (
     <div className="space-y-6">
       {/* GA4 OAuth Connection Bar */}
-      <div className="p-4 rounded-2xl border border-indigo-500/20 bg-slate-900/60 glass-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="relative z-30 p-4 rounded-2xl border border-indigo-500/20 bg-slate-900/60 glass-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 flex-wrap">
           <BarChart className="h-4 w-4 text-indigo-400" />
           <span className="text-xs font-bold text-white">Google Analytics 4 (GA4)</span>
@@ -133,7 +133,7 @@ export function Analytics4Tab() {
                     className="fixed inset-0 z-20"
                     onClick={() => setPropMenuOpen(false)}
                   />
-                  <div className="absolute left-0 mt-2 w-72 rounded-xl border border-white/15 bg-slate-950/95 backdrop-blur-xl shadow-2xl p-1.5 z-30 space-y-0.5 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="absolute left-0 mt-2 w-72 rounded-xl border border-white/15 bg-slate-950/95 backdrop-blur-xl shadow-2xl p-1.5 z-50 space-y-0.5 animate-in fade-in zoom-in-95 duration-150">
                     <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-slate-500">
                       GA4 Properties ({properties.length})
                     </div>
