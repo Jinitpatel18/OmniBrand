@@ -36,16 +36,23 @@ export function Analytics4Tab() {
   const [properties, setProperties] = useState<Array<{ propertyId: string; displayName: string }>>([]);
   const [selectedProperty, setSelectedProperty] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [channelData, setChannelData] = useState<Ga4ChannelItem[]>(SAMPLE_CHANNELS);
   const [landingPages, setLandingPages] = useState<Ga4LandingPageItem[]>(SAMPLE_PAGES);
 
   const fetchGa4Data = useCallback(async (propOverride?: string) => {
     setIsLoading(true);
+    setApiError(null);
     try {
       const qs = propOverride ? `?propertyId=${encodeURIComponent(propOverride)}` : "";
       const res = await fetch(`/api/seo/ga4${qs}`, { cache: "no-store" });
       const data = await res.json().catch(() => null);
-      if (res.ok && data?.success && data.connected) {
+      if (!res.ok) {
+        setConnected(true);
+        setApiError(data?.detail || data?.error || `GA4 API error (HTTP ${res.status})`);
+        return;
+      }
+      if (data?.success && data.connected) {
         setConnected(true);
         setProperties(data.properties || []);
         if (data.propertyId) setSelectedProperty(data.propertyId);
@@ -54,8 +61,8 @@ export function Analytics4Tab() {
       } else {
         setConnected(false);
       }
-    } catch {
-      setConnected(false);
+    } catch (err: any) {
+      setApiError(err?.message || "Failed to reach GA4 API");
     } finally {
       setIsLoading(false);
     }
@@ -140,6 +147,16 @@ export function Analytics4Tab() {
       </div>
 
       {/* GA4 Macro Metrics */}
+      {apiError && (
+        <div className="p-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs text-rose-300">
+          ⚠ <strong>Google Analytics 4 API Error:</strong> {apiError}
+        </div>
+      )}
+      {connected && !apiError && properties.length === 0 && !isLoading && (
+        <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-200">
+          ℹ Google account connected, but <strong>0 GA4 properties</strong> were found for this Google account. Ensure your GA4 property is linked to this Google email and click <strong>Sync GA4</strong>.
+        </div>
+      )}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl border border-white/10 glass-card">
           <span className="text-[11px] font-semibold text-slate-400 uppercase">GA4 Total Sessions</span>

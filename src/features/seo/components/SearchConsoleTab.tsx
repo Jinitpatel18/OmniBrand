@@ -43,6 +43,7 @@ export function SearchConsoleTab() {
   const [sites, setSites] = useState<Array<{ siteUrl: string; permissionLevel: string }>>([]);
   const [selectedSite, setSelectedSite] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [topQueries, setTopQueries] = useState<GscQueryItem[]>(SAMPLE_QUERIES);
   const [topPages, setTopPages] = useState<GscPageItem[]>(SAMPLE_PAGES);
   const [timeseries, setTimeseries] = useState<
@@ -51,11 +52,17 @@ export function SearchConsoleTab() {
 
   const fetchGscData = useCallback(async (siteOverride?: string) => {
     setIsLoading(true);
+    setApiError(null);
     try {
       const qs = siteOverride ? `?siteUrl=${encodeURIComponent(siteOverride)}` : "";
       const res = await fetch(`/api/seo/gsc${qs}`, { cache: "no-store" });
       const data = await res.json().catch(() => null);
-      if (res.ok && data?.success && data.connected) {
+      if (!res.ok) {
+        setConnected(true);
+        setApiError(data?.detail || data?.error || `Search Console API error (HTTP ${res.status})`);
+        return;
+      }
+      if (data?.success && data.connected) {
         setConnected(true);
         setSites(data.sites || []);
         if (data.siteUrl) setSelectedSite(data.siteUrl);
@@ -65,8 +72,8 @@ export function SearchConsoleTab() {
       } else {
         setConnected(false);
       }
-    } catch {
-      setConnected(false);
+    } catch (err: any) {
+      setApiError(err?.message || "Failed to reach Search Console API");
     } finally {
       setIsLoading(false);
     }
@@ -145,6 +152,20 @@ export function SearchConsoleTab() {
       </div>
 
       {/* 90-Day GSC Trend Visualizer */}
+      {apiError && (
+        <div className="p-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs text-rose-300">
+          ⚠ <strong>Google Search Console API Error:</strong> {apiError}
+        </div>
+      )}
+      {connected && !apiError && sites.length === 0 && !isLoading && (
+        <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-200">
+          ℹ Google account connected, but <strong>0 verified Search Console properties</strong> were found for this Google account. Add &amp; verify your website in{" "}
+          <a href="https://search.google.com/search-console" target="_blank" rel="noreferrer" className="underline font-bold">
+            Google Search Console
+          </a>{" "}
+          and click <strong>Sync GSC</strong>.
+        </div>
+      )}
       <div className="p-5 rounded-2xl border border-white/10 glass-card space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>

@@ -36,6 +36,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     sidebarCollapsed,
     theme,
+    setTheme,
     brands,
     activeBrandId,
     applyBrandColorsToDom,
@@ -46,11 +47,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     onboardingOpen,
   } = useAppStore();
   const [mounted, setMounted] = useState(false);
+  const [sessionChecked, setSessionChecked] = useState(false);
   const pathname = usePathname();
 
   // 1. Initial Data & Session Sync (Mount only - eliminates infinite polling loops)
   useEffect(() => {
     setMounted(true);
+
+    try {
+      const savedTheme = window.localStorage.getItem("omnibrand-theme");
+      if (savedTheme === "dark" || savedTheme === "light") {
+        setTheme(savedTheme);
+      }
+    } catch {
+      // ignore
+    }
 
     // Sync session from Supabase/server cookies if available, then fetch tenancy
     fetch("/api/auth/session")
@@ -66,11 +77,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           fetch("/api/cron/publish").catch(() => undefined);
         }
       })
-      .catch(() => {});
-  }, [login]);
+      .catch(() => {})
+      .finally(() => setSessionChecked(true));
+  }, [login, setTheme]);
 
-  // 2. Theme synchronization
+  // 2. Theme synchronization (only after mount so we don't flash light mode over dark)
   useEffect(() => {
+    if (!mounted) return;
     if (theme === "dark") {
       document.documentElement.classList.add("dark");
       document.documentElement.classList.remove("light");
@@ -78,7 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       document.documentElement.classList.remove("dark");
       document.documentElement.classList.add("light");
     }
-  }, [theme]);
+  }, [theme, mounted]);
 
   // 3. Active brand CSS tokens synchronization
   useEffect(() => {
@@ -88,8 +101,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [brands, activeBrandId, applyBrandColorsToDom]);
 
-  if (!mounted) {
-    // Avoid hydration layout flash
+  if (!mounted || (!isAuthenticated && !sessionChecked)) {
+    // Avoid hydration layout & auth portal flash during OAuth redirect
     return (
       <div className="app-ui min-h-screen flex items-center justify-center">
         <div className="h-8 w-8 rounded-full border-2 border-[#8b5cf6] border-t-transparent animate-spin" />

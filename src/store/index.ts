@@ -383,6 +383,13 @@ export const useAppStore = create<AppStore>()(
 
       setTheme: (theme) => {
         set({ theme });
+        try {
+          if (typeof window !== "undefined") {
+            window.localStorage.setItem("omnibrand-theme", theme);
+          }
+        } catch {
+          // ignore
+        }
         if (typeof document !== "undefined") {
           if (theme === "dark") {
             document.documentElement.classList.add("dark");

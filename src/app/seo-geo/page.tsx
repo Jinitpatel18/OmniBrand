@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useAppStore } from "@/store";
 import { PanelLoader } from "@/components/ui/panel-loader";
@@ -75,6 +75,22 @@ export default function SeoGeoPage() {
     | "CONTENT_OPTIMISATION"
     | "GEO_AEO"
   >("OVERVIEW");
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const connected = params.get("google_seo_connected");
+    const err = params.get("google_seo_error");
+    if (connected) {
+      setActiveTab("SEARCH_CONSOLE");
+      toast.success("Google Search Console & GA4 connected!");
+    } else if (err) {
+      setActiveTab("SEARCH_CONSOLE");
+      toast.error(`Google SEO connection failed: ${err}`);
+    }
+    if (connected || err) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, []);
 
   const tabs = [
     { id: "OVERVIEW", label: "Overview", icon: Compass },
