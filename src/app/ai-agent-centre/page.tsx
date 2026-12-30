@@ -103,9 +103,14 @@ export default function AiAgentCentrePage() {
   // Filter agents applicable to the active brand
   const brandAgents = useMemo(() => {
     if (!activeBrandId) return agents;
-    return agents.filter(
-      (a) => !a.brandScope || a.brandScope.length === 0 || a.brandScope.includes(activeBrandId)
-    );
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    return agents.filter((a) => {
+      const scope = a.brandScope || [];
+      if (scope.length === 0) return true;
+      if (scope.includes(activeBrandId)) return true;
+      if (UUID_RE.test(activeBrandId) && scope.every((s) => !UUID_RE.test(s))) return true;
+      return false;
+    });
   }, [agents, activeBrandId]);
 
   // IDs of agents visible for the active brand

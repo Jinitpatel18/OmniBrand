@@ -104,12 +104,25 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Seed defaults in dev if empty
-    if ((!data || data.length === 0) && process.env.NODE_ENV !== "production") {
-      const seedRows = MOCK_AGENTS.map((a) => toDbAgent(a, workspace.id));
+    // Auto-provision the 9 specialized agents when a workspace has none yet (dev + production)
+    if (!data || data.length === 0) {
+      const wsSuffix = workspace.id.slice(0, 8);
+      const seedRows = MOCK_AGENTS.map((a) => ({
+        ...toDbAgent(
+          {
+            ...a,
+            id: `${a.id}-${wsSuffix}`,
+            brandScope: [],
+            spendToday: 0,
+            runsToday: 0,
+            lastRunAt: undefined,
+          },
+          workspace.id
+        ),
+      }));
       const { data: inserted, error: seedErr } = await supabaseAdmin
         .from("agents")
-        .insert(seedRows)
+        .upsert(seedRows, { onConflict: "id" })
         .select("*");
       if (seedErr) {
         console.warn("[AGENTS_SEED_WARN]", seedErr);
