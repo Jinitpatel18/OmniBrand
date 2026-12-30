@@ -166,6 +166,17 @@ function parseJsonLdTypes(html: string): string[] {
   return Array.from(types);
 }
 
+function isHtmlFallback(text: string): boolean {
+  const t = (text || "").trimStart().toLowerCase();
+  return (
+    t.startsWith("<!doctype") ||
+    t.startsWith("<html") ||
+    t.startsWith("<head") ||
+    t.includes("<div id=\"root\"") ||
+    t.includes("<div id=\"__next\"")
+  );
+}
+
 function checkBotAllowed(robotsTxt: string, botName: string): { allowed: boolean; rule: string } {
   if (!robotsTxt.trim()) {
     return { allowed: true, rule: "No robots.txt restrictions (default allow)" };
@@ -315,11 +326,13 @@ export async function runLiveSiteAudit(rawUrl: string): Promise<LiveSiteAuditRes
   const plainText = stripTags(html);
   const wordCount = plainText ? plainText.split(/\s+/).length : 0;
 
-  const hasRobotsTxt = robotsRes.ok && robotsRes.text.trim().length > 0;
+  const hasRobotsTxt =
+    robotsRes.ok && robotsRes.text.trim().length > 0 && !isHtmlFallback(robotsRes.text);
   const hasSitemapXml =
     sitemapRes.ok &&
     (sitemapRes.text.includes("<urlset") || sitemapRes.text.includes("<sitemapindex"));
-  const hasLlmsTxt = llmsRes.ok && llmsRes.text.trim().length > 20;
+  const hasLlmsTxt =
+    llmsRes.ok && llmsRes.text.trim().length > 20 && !isHtmlFallback(llmsRes.text);
 
   const issues: SiteAuditIssueItem[] = [];
   let deductions = 0;
@@ -682,8 +695,10 @@ export async function runLiveGeoAudit(args: {
   const title = (titleMatch?.[1] || "").replace(/\s+/g, " ").trim();
   const metaDescription = extractMetaContent(html, "name", "description");
   const detectedSchemas = parseJsonLdTypes(html);
-  const hasLlmsTxt = llmsRes.ok && llmsRes.text.trim().length > 20;
-  const robotsTxt = robotsRes.ok ? robotsRes.text : "";
+  const hasLlmsTxt =
+    llmsRes.ok && llmsRes.text.trim().length > 20 && !isHtmlFallback(llmsRes.text);
+  const robotsTxt =
+    robotsRes.ok && !isHtmlFallback(robotsRes.text) ? robotsRes.text : "";
 
   const bots = [
     { bot: "GPTBot", engine: "ChatGPT Search" },
