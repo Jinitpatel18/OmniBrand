@@ -57,9 +57,13 @@ const GeoAeoTab = dynamic(
 
 import { toast } from "react-hot-toast";
 
+import type { LiveSiteAuditResult, LiveGeoAuditResult } from "@/lib/seo/live-auditor";
+
 export default function SeoGeoPage() {
   const { brands, activeBrandId } = useAppStore();
   const activeBrand = brands.find((b) => b.id === activeBrandId) || brands[0];
+  const [liveAudit, setLiveAudit] = useState<LiveSiteAuditResult | null>(null);
+  const [liveGeo, setLiveGeo] = useState<LiveGeoAuditResult | null>(null);
 
   const [activeTab, setActiveTab] = useState<
     | "OVERVIEW"
@@ -78,9 +82,19 @@ export default function SeoGeoPage() {
     { id: "ANALYTICS_4", label: "Analytics 4", icon: BarChart },
     { id: "BUSINESS_PROFILE", label: "Business Profile", icon: MapPin },
     { id: "KEYWORDS", label: "Keywords", icon: KeyRound, badge: "45 Tracked" },
-    { id: "SITE_AUDIT", label: "Site Audit", icon: Wrench, badge: "18 Issues" },
+    {
+      id: "SITE_AUDIT",
+      label: "Site Audit",
+      icon: Wrench,
+      badge: liveAudit ? `${liveAudit.issues.length} Issues` : "18 Issues",
+    },
     { id: "CONTENT_OPTIMISATION", label: "Content Optimisation", icon: FileCode },
-    { id: "GEO_AEO", label: "GEO / AEO", icon: Bot, badge: "82 Ready" },
+    {
+      id: "GEO_AEO",
+      label: "GEO / AEO",
+      icon: Bot,
+      badge: liveGeo ? `${liveGeo.readinessScore} Ready` : "82 Ready",
+    },
   ] as const;
 
   return (
@@ -147,14 +161,24 @@ export default function SeoGeoPage() {
 
       {/* Active Tab Content Area */}
       <div className="pt-2">
-        {activeTab === "OVERVIEW" && <SeoOverviewTab activeBrandName={activeBrand?.name || "Apex"} />}
+        {activeTab === "OVERVIEW" && (
+          <SeoOverviewTab
+            activeBrandName={activeBrand?.name || "Apex"}
+            liveAudit={liveAudit}
+            liveGeo={liveGeo}
+          />
+        )}
         {activeTab === "SEARCH_CONSOLE" && <SearchConsoleTab />}
         {activeTab === "ANALYTICS_4" && <Analytics4Tab />}
         {activeTab === "BUSINESS_PROFILE" && <BusinessProfileTab />}
         {activeTab === "KEYWORDS" && <KeywordsTab />}
-        {activeTab === "SITE_AUDIT" && <SiteAuditTab />}
+        {activeTab === "SITE_AUDIT" && (
+          <SiteAuditTab liveAudit={liveAudit} onAuditComplete={setLiveAudit} />
+        )}
         {activeTab === "CONTENT_OPTIMISATION" && <ContentOptimizationTab />}
-        {activeTab === "GEO_AEO" && <GeoAeoTab />}
+        {activeTab === "GEO_AEO" && (
+          <GeoAeoTab liveGeo={liveGeo} onGeoComplete={setLiveGeo} />
+        )}
       </div>
     </div>
   );

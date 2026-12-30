@@ -24,11 +24,15 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import type { LiveSiteAuditResult, LiveGeoAuditResult } from "@/lib/seo/live-auditor";
+
 interface SeoOverviewTabProps {
   activeBrandName: string;
+  liveAudit?: LiveSiteAuditResult | null;
+  liveGeo?: LiveGeoAuditResult | null;
 }
 
-export function SeoOverviewTab({ activeBrandName }: SeoOverviewTabProps) {
+export function SeoOverviewTab({ activeBrandName, liveAudit, liveGeo }: SeoOverviewTabProps) {
   const [selectedCompetitor, setSelectedCompetitor] = useState<CompetitorBenchmarkItem | null>(null);
   const [showSeoForm, setShowSeoForm] = useState(false);
   const [seoSettings, setSeoSettings] = useState<any>(null);
@@ -118,9 +122,15 @@ export function SeoOverviewTab({ activeBrandName }: SeoOverviewTabProps) {
             <Bot className="h-3.5 w-3.5 text-emerald-400" />
           </div>
           <div className="text-xl font-bold text-emerald-400 font-mono mt-1">
-            82 / 100
+            {liveGeo ? `${liveGeo.readinessScore} / 100` : "82 / 100"}
           </div>
-          <span className="text-[10px] text-emerald-300 font-mono">Perplexity & ChatGPT Ready</span>
+          <span className="text-[10px] text-emerald-300 font-mono">
+            {liveGeo
+              ? `Live Scan • Site Health ${liveAudit ? `${liveAudit.healthScore}/100` : "Ready"}`
+              : liveAudit
+              ? `Live Site Health: ${liveAudit.healthScore}/100`
+              : "Perplexity & ChatGPT Ready"}
+          </span>
         </div>
       </div>
 

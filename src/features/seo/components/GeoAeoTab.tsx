@@ -1,9 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useAppStore } from "@/store";
 import { SEED_GEO_AEO_EVALUATION } from "@/lib/seed/seo-seed";
+import type { LiveGeoAuditResult } from "@/lib/seo/live-auditor";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { toast } from "react-hot-toast";
 import {
   Bot,
   Sparkles,
@@ -15,13 +18,71 @@ import {
   ExternalLink,
   Layers,
   HelpCircle,
+  Globe,
+  FileText,
 } from "lucide-react";
 
-export function GeoAeoTab() {
+interface GeoAeoTabProps {
+  liveGeo?: LiveGeoAuditResult | null;
+  onGeoComplete?: (result: LiveGeoAuditResult) => void;
+}
+
+export function GeoAeoTab({ liveGeo = null, onGeoComplete }: GeoAeoTabProps) {
+  const { brands, activeBrandId } = useAppStore();
+  const activeBrand = brands.find((b) => b.id === activeBrandId) || brands[0];
+
+  const [targetUrl, setTargetUrl] = useState<string>(
+    activeBrand?.website || "https://omnibrand-ten.vercel.app"
+  );
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [geoResult, setGeoResult] = useState<LiveGeoAuditResult | null>(liveGeo);
   const [selectedFaqIdx, setSelectedFaqIdx] = useState<number>(0);
   const [isCopied, setIsCopied] = useState<boolean>(false);
+  const [isLlmsCopied, setIsLlmsCopied] = useState<boolean>(false);
 
-  const evaluation = SEED_GEO_AEO_EVALUATION;
+  useEffect(() => {
+    if (activeBrand?.website) setTargetUrl(activeBrand.website);
+  }, [activeBrand?.website]);
+
+  useEffect(() => {
+    if (liveGeo) setGeoResult(liveGeo);
+  }, [liveGeo]);
+
+  const evaluation = geoResult || SEED_GEO_AEO_EVALUATION;
+
+  const handleRunGeoAudit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!targetUrl.trim()) return;
+    setIsScanning(true);
+    setScanError(null);
+    try {
+      const res = await fetch("/api/seo/geo-audit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: targetUrl.trim(),
+          brandName: activeBrand?.name,
+          industry: activeBrand?.industry,
+          brandId: activeBrand?.id,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success || !data?.geoAudit) {
+        throw new Error(data?.detail || data?.error || "Live GEO audit failed");
+      }
+      setGeoResult(data.geoAudit);
+      setSelectedFaqIdx(0);
+      onGeoComplete?.(data.geoAudit);
+      toast.success(`Live GEO Audit complete: ${data.geoAudit.readinessScore}/100`);
+    } catch (err: any) {
+      const msg = err?.message || "Failed to run GEO audit";
+      setScanError(msg);
+      toast.error(msg);
+    } finally {
+      setIsScanning(false);
+    }
+  };
 
   // Generate full JSON-LD FAQ schema
   const jsonLdFaqSchema = {
@@ -40,11 +101,87 @@ export function GeoAeoTab() {
   const handleCopySchema = () => {
     navigator.clipboard.writeText(JSON.stringify(jsonLdFaqSchema, null, 2));
     setIsCopied(true);
+    toast.success("Copied JSON-LD FAQPage Schema!");
     setTimeout(() => setIsCopied(false), 1500);
+  };
+
+  const handleCopyLlmsTxt = () => {
+    if (!geoResult?.generatedLlmsTxt) return;
+    navigator.clipboard.writeText(geoResult.generatedLlmsTxt);
+    setIsLlmsCopied(true);
+    toast.success("Copied /llms.txt manifest!");
+    setTimeout(() => setIsLlmsCopied(false), 1500);
   };
 
   return (
     <div className="space-y-6">
+      {/* Live GEO / AEO Domain Scanner */}
+      <form
+        onSubmit={handleRunGeoAudit}
+        className="p-4 rounded-2xl border border-emerald-500/20 bg-slate-900/60 glass-card space-y-3"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Globe className="h-4 w-4 text-emerald-400" />
+            <span className="text-xs font-bold text-white">
+              Live GEO / AEO Readiness &amp; AI Crawler Audit
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold ${
+                geoResult
+                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                  : "bg-slate-700/50 text-slate-300 border border-white/10"
+              }`}
+            >
+              {geoResult ? "LIVE SCAN" : "SAMPLE BASELINE"}
+            </span>
+          </div>
+          {geoResult && (
+            <span className="text-[10px] font-mono text-slate-400">
+              Audited {new Date(geoResult.auditedAt).toLocaleTimeString()}
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            value={targetUrl}
+            onChange={(e) => setTargetUrl(e.target.value)}
+            placeholder="https://yourbrand.com"
+            className="flex-1 rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+          />
+          <Button type="submit" variant="brand" size="sm" isLoading={isScanning}>
+            {!isScanning && <Bot className="h-3.5 w-3.5 mr-1" />}
+            <span>{isScanning ? "Analyzing GEO..." : "Run Live GEO Audit"}</span>
+          </Button>
+        </div>
+
+        {scanError && (
+          <div className="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg px-3 py-2">
+            ⚠ {scanError}
+          </div>
+        )}
+
+        {geoResult && (
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
+            {geoResult.aiCrawlers.map((c) => (
+              <div
+                key={c.bot}
+                className={`p-2 rounded-lg border text-[10px] font-mono ${
+                  c.allowed
+                    ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-300"
+                    : "bg-rose-500/10 border-rose-500/20 text-rose-300"
+                }`}
+              >
+                <div className="font-bold">{c.bot}</div>
+                <div className="text-[9px] opacity-80">{c.allowed ? "✓ Allowed" : "✗ Blocked"}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </form>
+
       {/* Mandatory Invariant Disclaimer Banner */}
       <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3 text-xs text-amber-200">
         <ShieldAlert className="h-5 w-5 text-amber-400 flex-shrink-0 mt-0.5" />
@@ -230,11 +367,37 @@ export function GeoAeoTab() {
 
             <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-slate-500">
               <span>Schema Type: FAQPage (Schema.org)</span>
-              <span className="text-emerald-400">Crawl Verified</span>
+              <span className="text-emerald-400">
+                {geoResult ? "Live Domain Verified" : "Sample Preview"}
+              </span>
             </div>
           </div>
         </div>
       </div>
+
+      {/* Generated /llms.txt Manifest (when live scan ran) */}
+      {geoResult?.generatedLlmsTxt && (
+        <div className="p-5 rounded-2xl border border-emerald-500/20 glass-card space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
+            <div>
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <FileText className="h-4 w-4 text-emerald-400" />
+                <span>AI Discovery Manifest (/llms.txt)</span>
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Host this file at your domain root (<code className="text-emerald-300">/llms.txt</code>) so ChatGPT, Perplexity, and Claude index canonical brand facts.
+              </p>
+            </div>
+            <Button size="sm" variant="outline" onClick={handleCopyLlmsTxt}>
+              <Copy className="h-3.5 w-3.5 mr-1" />
+              <span>{isLlmsCopied ? "Copied llms.txt!" : "Copy /llms.txt"}</span>
+            </Button>
+          </div>
+          <pre className="p-4 rounded-xl bg-slate-950 border border-white/10 text-[11px] font-mono text-emerald-200 overflow-x-auto whitespace-pre-wrap">
+            {geoResult.generatedLlmsTxt}
+          </pre>
+        </div>
+      )}
     </div>
   );
 }
