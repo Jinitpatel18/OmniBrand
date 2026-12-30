@@ -60,6 +60,9 @@ export default function AiAgentCentrePage() {
   const [activeTab, setActiveTab] = useState<AgentCentreTab>("ROSTER");
   const [selectedAgent, setSelectedAgent] = useState<AgentItem | null>(null);
   const [actionAlert, setActionAlert] = useState<string | null>(null);
+  const [launchAgentId, setLaunchAgentId] = useState<string>("");
+  const [launchPrompt, setLaunchPrompt] = useState<string>("");
+  const [isLaunching, setIsLaunching] = useState(false);
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -415,6 +418,89 @@ export default function AiAgentCentrePage() {
         </div>
       )}
 
+      {/* Autonomous Workforce Quick Launcher */}
+      {brandAgents.length > 0 && (
+        <div className="p-4 rounded-2xl border border-indigo-500/20 bg-slate-900/50 backdrop-blur-xl space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Zap className="h-4 w-4 text-indigo-400" />
+              <span className="text-xs font-bold text-white">
+                Autonomous Workforce Launcher (Tool-Using Agents)
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                {
+                  label: "SEO & GEO Watchdog",
+                  type: "SEO_AGENT",
+                  prompt: `Run a live SEO & GEO audit on ${activeBrand?.website || "https://omnibrand-ten.vercel.app"} and propose fixes.`,
+                },
+                {
+                  label: "Campaign ROI Audit",
+                  type: "ANALYTICS_AGENT",
+                  prompt: "Audit recent campaign queue telemetry and recommend top-performing channel optimizations.",
+                },
+                {
+                  label: "Social & CRM Lead Triage",
+                  type: "LEAD_AGENT",
+                  prompt: "Review connected social channels and CRM lead pipeline, and suggest next follow-up actions.",
+                },
+              ].map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => {
+                    const matched =
+                      brandAgents.find((a) => a.type === preset.type && a.status === "ACTIVE") ||
+                      brandAgents[0];
+                    if (matched) setLaunchAgentId(matched.id);
+                    setLaunchPrompt(preset.prompt);
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-[10px] font-mono bg-white/5 hover:bg-indigo-500/20 text-slate-300 hover:text-indigo-200 border border-white/10 transition-colors"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const targetId = launchAgentId || brandAgents[0]?.id;
+              if (!targetId || !launchPrompt.trim()) return;
+              setIsLaunching(true);
+              await handleRunAgent(targetId, launchPrompt.trim());
+              setIsLaunching(false);
+            }}
+            className="flex flex-col sm:flex-row gap-2"
+          >
+            <select
+              value={launchAgentId || brandAgents[0]?.id || ""}
+              onChange={(e) => setLaunchAgentId(e.target.value)}
+              className="sm:w-56 rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
+            >
+              {brandAgents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({a.mode})
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={launchPrompt}
+              onChange={(e) => setLaunchPrompt(e.target.value)}
+              placeholder="Assign a live task to your AI agent (e.g. Audit https://clinicall.online for SEO & GEO)..."
+              className="flex-1 rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            />
+            <Button type="submit" variant="brand" size="sm" isLoading={isLaunching}>
+              <Sparkles className="h-3.5 w-3.5 mr-1" />
+              <span>{isLaunching ? "Running Tools..." : "Execute Agent"}</span>
+            </Button>
+          </form>
+        </div>
+      )}
+
       {/* Navigation Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-white/10 pb-2 overflow-x-auto no-scrollbar">
         <button
@@ -544,6 +630,21 @@ export default function AiAgentCentrePage() {
                 <p className="text-slate-300 text-[11px] leading-relaxed">
                   {r.outputSummary}
                 </p>
+
+                {Array.isArray((r as any).metadata?.toolsUsed) &&
+                  (r as any).metadata.toolsUsed.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="text-[10px] font-mono text-slate-500">Tools Used:</span>
+                      {(r as any).metadata.toolsUsed.map((tool: string) => (
+                        <span
+                          key={tool}
+                          className="px-2 py-0.5 rounded text-[9px] font-mono bg-indigo-500/15 text-indigo-300 border border-indigo-500/30"
+                        >
+                          {tool}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                 <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-slate-400 font-mono">
                   <span>Tokens: {r.tokensUsed} • Credits: {r.creditsCost} cr • Latency: {r.durationMs}ms</span>
