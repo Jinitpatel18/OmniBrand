@@ -22,12 +22,13 @@ export async function GET(req: NextRequest) {
     const context = await resolveRequestContext(req);
     await requirePermission(context.userId, context.workspaceId, "analytics:read");
 
-    const tokenInfo = await getValidGoogleSeoToken(context.workspaceId);
+    const tokenInfo = await getValidGoogleSeoToken(context.workspaceId, context.userId);
     if (!tokenInfo) {
       return NextResponse.json({
         success: true,
         connected: false,
         sites: [],
+        diagnostic: `No active GOOGLE_SEO token found for workspace ${context.workspaceId}`,
       });
     }
 

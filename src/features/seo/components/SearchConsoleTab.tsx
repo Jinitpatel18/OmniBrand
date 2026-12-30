@@ -71,6 +71,9 @@ export function SearchConsoleTab() {
         if (Array.isArray(data.timeseries)) setTimeseries(data.timeseries);
       } else {
         setConnected(false);
+        if (data?.diagnostic) {
+          console.info("[GSC_STATUS]", data.diagnostic);
+        }
       }
     } catch (err: any) {
       setApiError(err?.message || "Failed to reach Search Console API");

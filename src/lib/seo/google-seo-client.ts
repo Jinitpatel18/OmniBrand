@@ -127,12 +127,16 @@ export async function refreshGoogleSeoAccessToken(refreshToken: string) {
  * Resolves a valid Google SEO access token for the workspace, automatically
  * refreshing it via the encrypted refresh_token when near/past expiry.
  */
-export async function getValidGoogleSeoToken(workspaceId: string): Promise<{
+export async function getValidGoogleSeoToken(
+  workspaceId: string,
+  userId?: string
+): Promise<{
   accountId: string;
   accessToken: string;
+  errorReason?: string;
 } | null> {
   const supabaseAdmin = createAdminClient();
-  const { data: account } = await supabaseAdmin
+  let { data: account } = await supabaseAdmin
     .from("social_accounts")
     .select("*")
     .eq("workspace_id", workspaceId)
@@ -142,6 +146,20 @@ export async function getValidGoogleSeoToken(workspaceId: string): Promise<{
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+
+  if (!account && userId) {
+    const byUser = await supabaseAdmin
+      .from("social_accounts")
+      .select("*")
+      .eq("provider", "GOOGLE_SEO")
+      .eq("platform", "GOOGLE_SEO")
+      .eq("external_account_id", userId)
+      .eq("status", "CONNECTED")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    account = byUser.data;
+  }
 
   if (!account) return null;
 
