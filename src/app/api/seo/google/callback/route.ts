@@ -74,6 +74,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(`${appUrl}/seo-geo?google_seo_connected=1`);
   } catch (err: any) {
     console.error("[GOOGLE_SEO_CALLBACK_ERROR]", err?.message || err);
-    return fail("callback_failed");
+    return fail(err?.message || "callback_failed");
   }
 }

@@ -85,7 +85,7 @@ export default function SeoGeoPage() {
       toast.success("Google Search Console & GA4 connected!");
     } else if (err) {
       setActiveTab("SEARCH_CONSOLE");
-      toast.error(`Google SEO connection failed: ${err}`);
+      toast.error(`Google SEO connection failed: ${err}`, { duration: 8000 });
     }
     if (connected || err) {
       window.history.replaceState({}, "", window.location.pathname);
