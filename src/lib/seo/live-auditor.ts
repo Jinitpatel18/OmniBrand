@@ -871,8 +871,26 @@ export async function runLiveContentOptimization(args: {
     .filter(Boolean)
     .join("\n");
 
-  const brandName = args.brandName?.trim() || parsed.hostname.replace(/^www\./, "");
-  const kw = args.targetKeyword?.trim() || brandName;
+  const siteHostLabel = parsed.hostname.replace(/^www\./, "").split(".")[0] || "Brand";
+  const titleSitePart =
+    currentTitle !== "(Missing <title>)"
+      ? currentTitle.split(/[|\-–—:]/)[0]?.trim()
+      : "";
+  const isSameBrandDomain = Boolean(
+    args.brandName &&
+      titleSitePart &&
+      titleSitePart.toLowerCase().includes(args.brandName.trim().toLowerCase())
+  );
+  const pageBrand =
+    isSameBrandDomain && args.brandName
+      ? args.brandName.trim()
+      : titleSitePart || siteHostLabel.charAt(0).toUpperCase() + siteHostLabel.slice(1);
+
+  const inferredTopic =
+    currentMeta !== "(Missing meta description)"
+      ? currentMeta.split(/[.—–-]/)[0]?.replace(/^.*?\bis\s+a\s+/i, "").trim().slice(0, 48)
+      : "";
+  const kw = args.targetKeyword?.trim() || inferredTopic || pageBrand;
 
   const titleScore =
     currentTitle === "(Missing <title>)"
@@ -902,7 +920,7 @@ export async function runLiveContentOptimization(args: {
       const prompt = `You are a Principal Technical SEO & Copywriting Strategist.
 Analyze this live webpage and return STRICT JSON only (no markdown fences):
 URL: ${pageRes.finalUrl}
-Brand: ${brandName}
+Site / Brand: ${pageBrand}
 Target Keyword: ${kw}
 Current Title (${currentTitle.length} chars): ${currentTitle}
 Current Meta Description (${currentMeta.length} chars): ${currentMeta}
@@ -925,7 +943,11 @@ Return JSON:
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.3, maxOutputTokens: 800 },
+            generationConfig: {
+              temperature: 0.3,
+              maxOutputTokens: 800,
+              responseMimeType: "application/json",
+            },
           }),
         }
       );
@@ -953,14 +975,19 @@ Return JSON:
       current: currentTitle,
       recommended:
         aiData?.recommendedTitle ||
-        `${kw} | ${brandName} — Smart Solutions & Platform`.slice(0, 60),
+        (kw.toLowerCase() === pageBrand.toLowerCase()
+          ? `${pageBrand} — Official Platform & Solutions`
+          : `${pageBrand} | ${kw}`
+        ).slice(0, 60),
       score: titleScore,
     },
     metaDescription: {
       current: currentMeta,
       recommended:
         aiData?.recommendedMeta ||
-        `Discover ${kw} with ${brandName}. Streamline workflows, boost visibility, and get started in minutes.`,
+        (currentMeta !== "(Missing meta description)" && currentMeta.length >= 110 && currentMeta.length <= 160
+          ? currentMeta
+          : `${pageBrand}: ${kw}. Explore features, workflows, and get started online today.`).slice(0, 160),
       score: metaScore,
     },
     headingsAnalysis: {
@@ -973,22 +1000,26 @@ Return JSON:
           ? "Add one primary <h1> containing your target keyword and structure subsections with <h2> tags."
           : h1Count > 1
           ? `Reduce ${h1Count} <h1> tags to a single primary <h1> and use <h2> for sub-sections.`
-          : "Heading hierarchy has 1 primary <h1>. Ensure <h2> subheadings cover user FAQ intent."),
+          : h2Count < 2
+          ? `1 primary <h1> detected, but only ${h2Count} <h2> subheading(s) found. Add 2–4 descriptive <h2> sections for stronger topical structure.`
+          : "Heading hierarchy has 1 primary <h1> and multiple <h2> subheadings."),
     },
     internalLinks: {
       count: internalLinkCount,
       recommendedAnchors:
         Array.isArray(aiData?.recommendedAnchors) && aiData.recommendedAnchors.length > 0
           ? aiData.recommendedAnchors.slice(0, 4)
-          : [`${kw} platform`, `${brandName} features`, `get started with ${brandName}`],
+          : [kw, `${pageBrand} features`, `${pageBrand} pricing & demo`],
     },
     recommendedActions:
       Array.isArray(aiData?.recommendedActions) && aiData.recommendedActions.length > 0
         ? aiData.recommendedActions.slice(0, 4)
         : [
-            `Update <title> tag to 45–60 characters featuring "${kw}".`,
-            "Expand <meta name=\"description\"> to 125–155 characters with a clear CTA.",
-            "Add FAQPage JSON-LD schema and descriptive <h2> subheadings.",
+            `Ensure <title> stays 45–60 characters featuring "${kw}".`,
+            internalLinkCount === 0 && bodyText.length < 100
+              ? "Detected client-rendered SPA shell (<div id='root'>): add SSR/prerendering for stronger Googlebot & AI crawler indexing."
+              : "Keep <meta name=\"description\"> within 125–155 characters with a clear CTA.",
+            "Add FAQPage & Organization JSON-LD schema and descriptive <h2> subheadings.",
           ],
   };
 }
