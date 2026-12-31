@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { SeoSettingsForm } from "@/features/seo/components/SeoSettingsForm";
 import {
   SEED_90_SEARCH_METRICS,
@@ -36,29 +36,100 @@ export function SeoOverviewTab({ activeBrandName, liveAudit, liveGeo }: SeoOverv
   const [selectedCompetitor, setSelectedCompetitor] = useState<CompetitorBenchmarkItem | null>(null);
   const [showSeoForm, setShowSeoForm] = useState(false);
   const [seoSettings, setSeoSettings] = useState<any>(null);
+  const [liveGsc, setLiveGsc] = useState<{
+    connected: boolean;
+    impressions: number;
+    clicks: number;
+    ctr: string;
+    avgPos: string;
+  } | null>(null);
+  const [liveGa4, setLiveGa4] = useState<{
+    connected: boolean;
+    sessions: number;
+    conversions: number;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch("/api/seo/gsc", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch("/api/seo/ga4", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]).then(([gsc, ga4]) => {
+      if (!active) return;
+      if (gsc?.success && gsc.connected && Array.isArray(gsc.timeseries)) {
+        const rows = gsc.timeseries as Array<{ impressions: number; clicks: number; position: number }>;
+        const impressions = rows.reduce((a, b) => a + (b.impressions || 0), 0);
+        const clicks = rows.reduce((a, b) => a + (b.clicks || 0), 0);
+        const ctr = impressions > 0 ? ((clicks / impressions) * 100).toFixed(2) : "0.00";
+        const avgPos =
+          rows.length > 0
+            ? (rows.reduce((a, b) => a + (b.position || 0), 0) / rows.length).toFixed(1)
+            : "0.0";
+        setLiveGsc({ connected: true, impressions, clicks, ctr, avgPos });
+      }
+      if (ga4?.success && ga4.connected && Array.isArray(ga4.channels)) {
+        const sessions = ga4.channels.reduce((a: number, b: any) => a + (b.sessions || 0), 0);
+        const conversions = ga4.channels.reduce((a: number, b: any) => a + (b.conversions || 0), 0);
+        setLiveGa4({ connected: true, sessions, conversions });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSeoSave = (data: any) => {
     setSeoSettings(data);
     setShowSeoForm(false);
   };
 
-  // Compute 90-day totals
-  const totalImpressions = SEED_90_SEARCH_METRICS.reduce((acc, curr) => acc + curr.gscImpressions, 0);
-  const totalClicks = SEED_90_SEARCH_METRICS.reduce((acc, curr) => acc + curr.gscClicks, 0);
-  const avgCtr = ((totalClicks / totalImpressions) * 100).toFixed(2);
-  const avgPos = (
-    SEED_90_SEARCH_METRICS.reduce((acc, curr) => acc + curr.gscAveragePosition, 0) /
-    SEED_90_SEARCH_METRICS.length
-  ).toFixed(1);
+  // Use live GSC metrics when connected, otherwise sample baseline
+  const totalImpressions = liveGsc
+    ? liveGsc.impressions
+    : SEED_90_SEARCH_METRICS.reduce((acc, curr) => acc + curr.gscImpressions, 0);
+  const totalClicks = liveGsc
+    ? liveGsc.clicks
+    : SEED_90_SEARCH_METRICS.reduce((acc, curr) => acc + curr.gscClicks, 0);
+  const avgCtr = liveGsc
+    ? liveGsc.ctr
+    : totalImpressions > 0
+    ? ((totalClicks / totalImpressions) * 100).toFixed(2)
+    : "0.00";
+  const avgPos = liveGsc
+    ? liveGsc.avgPos
+    : (
+        SEED_90_SEARCH_METRICS.reduce((acc, curr) => acc + curr.gscAveragePosition, 0) /
+        SEED_90_SEARCH_METRICS.length
+      ).toFixed(1);
 
-  const totalLocalViews = SEED_90_SEARCH_METRICS.reduce((acc, curr) => acc + curr.gbpViews, 0);
-  const totalLocalInteractions = SEED_90_SEARCH_METRICS.reduce(
-    (acc, curr) => acc + curr.gbpCalls + curr.gbpDirections,
-    0
-  );
+  const totalLocalInteractions = liveGa4
+    ? liveGa4.conversions
+    : SEED_90_SEARCH_METRICS.reduce(
+        (acc, curr) => acc + curr.gbpCalls + curr.gbpDirections,
+        0
+      );
 
   return (
     <div className="space-y-6">
+      {/* Live Data vs Baseline Status Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-2 text-xs">
+          <span
+            className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold ${
+              liveGsc || liveGa4 || liveAudit || liveGeo
+                ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                : "bg-slate-700/50 text-slate-300 border border-white/10"
+            }`}
+          >
+            {liveGsc || liveGa4 || liveAudit || liveGeo ? "LIVE TELEMETRY ACTIVE" : "SAMPLE BASELINE"}
+          </span>
+          <span className="text-slate-400">
+            {liveGsc ? "GSC Connected" : "GSC Sample"} • {liveGa4 ? "GA4 Connected" : "GA4 Sample"}
+            {liveAudit ? ` • Site Health ${liveAudit.healthScore}/100` : ""}
+          </span>
+        </div>
+      </div>
+
       {/* Search & GEO Scorecards */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <div className="p-4 rounded-xl border border-white/10 glass-card">
@@ -67,9 +138,13 @@ export function SeoOverviewTab({ activeBrandName, liveAudit, liveGeo }: SeoOverv
             <Eye className="h-3.5 w-3.5 text-blue-400" />
           </div>
           <div className="text-xl font-bold text-white font-mono mt-1">
-            {(totalImpressions / 1000000).toFixed(2)}M
+            {totalImpressions >= 1000000
+              ? `${(totalImpressions / 1000000).toFixed(2)}M`
+              : totalImpressions.toLocaleString()}
           </div>
-          <span className="text-[10px] text-emerald-400 font-mono">+18.4% 90d trend</span>
+          <span className="text-[10px] text-emerald-400 font-mono">
+            {liveGsc ? "Live GSC 90d" : "+18.4% 90d trend"}
+          </span>
         </div>
 
         <div className="p-4 rounded-xl border border-white/10 glass-card">
@@ -78,9 +153,13 @@ export function SeoOverviewTab({ activeBrandName, liveAudit, liveGeo }: SeoOverv
             <MousePointer className="h-3.5 w-3.5 text-cyan-400" />
           </div>
           <div className="text-xl font-bold text-cyan-400 font-mono mt-1">
-            {(totalClicks / 1000).toFixed(1)}K
+            {totalClicks >= 10000
+              ? `${(totalClicks / 1000).toFixed(1)}K`
+              : totalClicks.toLocaleString()}
           </div>
-          <span className="text-[10px] text-emerald-400 font-mono">+24.2% 90d trend</span>
+          <span className="text-[10px] text-emerald-400 font-mono">
+            {liveGsc ? "Live GSC 90d" : "+24.2% 90d trend"}
+          </span>
         </div>
 
         <div className="p-4 rounded-xl border border-white/10 glass-card">
@@ -91,7 +170,9 @@ export function SeoOverviewTab({ activeBrandName, liveAudit, liveGeo }: SeoOverv
           <div className="text-xl font-bold text-emerald-400 font-mono mt-1">
             {avgCtr}%
           </div>
-          <span className="text-[10px] text-slate-400 font-mono">+0.4% SERP snippet</span>
+          <span className="text-[10px] text-slate-400 font-mono">
+            {liveGsc ? "Live GSC average" : "+0.4% SERP snippet"}
+          </span>
         </div>
 
         <div className="p-4 rounded-xl border border-white/10 glass-card">
@@ -102,18 +183,24 @@ export function SeoOverviewTab({ activeBrandName, liveAudit, liveGeo }: SeoOverv
           <div className="text-xl font-bold text-white font-mono mt-1">
             #{avgPos}
           </div>
-          <span className="text-[10px] text-emerald-400 font-mono">▲ 3.2 positions</span>
+          <span className="text-[10px] text-emerald-400 font-mono">
+            {liveGsc ? "Live SERP avg" : "▲ 3.2 positions"}
+          </span>
         </div>
 
         <div className="p-4 rounded-xl border border-white/10 glass-card">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold text-slate-400 uppercase">Local Actions</span>
+            <span className="text-[10px] font-semibold text-slate-400 uppercase">
+              {liveGa4 ? "GA4 Conversions" : "Local Actions"}
+            </span>
             <MapPin className="h-3.5 w-3.5 text-pink-400" />
           </div>
           <div className="text-xl font-bold text-pink-400 font-mono mt-1">
             {totalLocalInteractions.toLocaleString()}
           </div>
-          <span className="text-[10px] text-slate-400 font-mono">Calls & Directions</span>
+          <span className="text-[10px] text-slate-400 font-mono">
+            {liveGa4 ? `${liveGa4.sessions.toLocaleString()} GA4 sessions` : "Calls & Directions"}
+          </span>
         </div>
 
         <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10">

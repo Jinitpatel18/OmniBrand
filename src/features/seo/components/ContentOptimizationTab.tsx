@@ -61,7 +61,11 @@ export function ContentOptimizationTab() {
       }
       const opt: ContentOptimizationItem = data.optimization;
       setLiveIds((prev) => new Set(prev).add(opt.id));
-      setItems((prev) => [opt, ...prev.filter((p) => p.url !== opt.url)]);
+      // Once user runs a live scan, show only live scanned URLs instead of stale sample URLs
+      setItems((prev) => {
+        const liveOnly = prev.filter((p) => liveIds.has(p.id) && p.url !== opt.url);
+        return [opt, ...liveOnly];
+      });
       toast.success(`Analyzed ${opt.url} (${opt.searchIntentAlignmentScore}/100)`);
     } catch (err: any) {
       const msg = err?.message || "Failed to analyze URL";
@@ -234,7 +238,12 @@ export function ContentOptimizationTab() {
               </div>
 
               <div className="p-3.5 rounded-xl bg-slate-900/60 border border-white/5 space-y-1.5">
-                <span className="font-bold text-white block">Internal Linking Opportunities</span>
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-white block">Internal Linking Opportunities</span>
+                  <span className="text-[10px] font-mono text-slate-400">
+                    Detected: <strong className="text-white">{item.internalLinks.count}</strong> links
+                  </span>
+                </div>
                 <p className="text-[11px] text-slate-300">
                   Recommended anchor text phrases to inject across existing blog posts:
                 </p>

@@ -831,9 +831,46 @@ export async function runLiveContentOptimization(args: {
   const currentTitle = (titleMatch?.[1] || "").replace(/\s+/g, " ").trim() || "(Missing <title>)";
   const currentMeta =
     extractMetaContent(html, "name", "description") || "(Missing meta description)";
+  const ogTitle = extractMetaContent(html, "property", "og:title");
+  const ogDesc = extractMetaContent(html, "property", "og:description");
   const h1Count = (html.match(/<h1[\s>]/gi) || []).length;
   const h2Count = (html.match(/<h2[\s>]/gi) || []).length;
-  const plainSnippet = stripTags(html).slice(0, 1500);
+
+  // Count real internal <a href="..."> links (same origin or relative path)
+  const hrefMatches = Array.from(html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>/gi));
+  let internalLinkCount = 0;
+  for (const m of hrefMatches) {
+    const href = (m[1] || "").trim();
+    if (!href || href.startsWith("mailto:") || href.startsWith("tel:") || href.startsWith("javascript:")) {
+      continue;
+    }
+    if (href.startsWith("/") && !href.startsWith("//")) {
+      internalLinkCount += 1;
+    } else {
+      try {
+        if (new URL(href, parsed.origin).origin === parsed.origin) {
+          internalLinkCount += 1;
+        }
+      } catch {
+        // ignore invalid href
+      }
+    }
+  }
+
+  const headingTexts = Array.from(html.matchAll(/<h[12][^>]*>([\s\S]*?)<\/h[12]>/gi))
+    .map((m) => stripTags(m[1] || ""))
+    .filter(Boolean)
+    .slice(0, 8);
+  const bodyText = stripTags(html).slice(0, 1500);
+  const richContext = [
+    ogTitle ? `OG Title: ${ogTitle}` : "",
+    ogDesc ? `OG Description: ${ogDesc}` : "",
+    headingTexts.length > 0 ? `Headings: ${headingTexts.join(" | ")}` : "",
+    bodyText ? `Body Text: ${bodyText}` : "SPA Note: Body is client-rendered; rely on Title, Meta, and OG tags.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
   const brandName = args.brandName?.trim() || parsed.hostname.replace(/^www\./, "");
   const kw = args.targetKeyword?.trim() || brandName;
 
@@ -869,8 +906,8 @@ Brand: ${brandName}
 Target Keyword: ${kw}
 Current Title (${currentTitle.length} chars): ${currentTitle}
 Current Meta Description (${currentMeta.length} chars): ${currentMeta}
-H1 count: ${h1Count}, H2 count: ${h2Count}
-Page text snippet: ${plainSnippet}
+H1 count: ${h1Count}, H2 count: ${h2Count}, Internal links: ${internalLinkCount}
+${richContext}
 
 Return JSON:
 {
@@ -939,7 +976,7 @@ Return JSON:
           : "Heading hierarchy has 1 primary <h1>. Ensure <h2> subheadings cover user FAQ intent."),
     },
     internalLinks: {
-      count: 0,
+      count: internalLinkCount,
       recommendedAnchors:
         Array.isArray(aiData?.recommendedAnchors) && aiData.recommendedAnchors.length > 0
           ? aiData.recommendedAnchors.slice(0, 4)

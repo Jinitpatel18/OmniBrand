@@ -92,6 +92,14 @@ export function BusinessProfileTab() {
 
   return (
     <div className="space-y-6">
+      <div className="p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 flex items-start gap-2.5 text-xs text-amber-200">
+        <Info className="h-4 w-4 text-amber-400 shrink-0 mt-0.5" />
+        <div>
+          <span className="font-bold text-amber-300">Sample Baseline (Google Business Profile API Pending):</span>{" "}
+          Live Google Maps views, calls, and review replies require Google Business Profile API access approval. Previewing baseline structure below.
+        </div>
+      </div>
+
       {/* Local Listing Metrics Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="p-4 rounded-xl border border-white/10 glass-card">

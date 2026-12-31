@@ -26,6 +26,7 @@ export function KeywordsTab() {
 
   const [keywords, setKeywords] = useState<TrackedKeywordItem[]>(SEED_45_KEYWORDS);
   const [isDbBacked, setIsDbBacked] = useState(false);
+  const [gscMatchedCount, setGscMatchedCount] = useState(0);
   const [newKeyword, setNewKeyword] = useState("");
   const [newTargetUrl, setNewTargetUrl] = useState("");
   const [isAdding, setIsAdding] = useState(false);
@@ -36,16 +37,51 @@ export function KeywordsTab() {
   const loadDbKeywords = useCallback(async () => {
     if (!activeBrand?.id) return;
     try {
-      const res = await fetch(`/api/seo/keywords?brandId=${encodeURIComponent(activeBrand.id)}`, {
-        cache: "no-store",
-      });
-      if (!res.ok) return;
-      const data = await res.json().catch(() => null);
+      const [kwRes, gscRes] = await Promise.all([
+        fetch(`/api/seo/keywords?brandId=${encodeURIComponent(activeBrand.id)}`, {
+          cache: "no-store",
+        }),
+        fetch("/api/seo/gsc", { cache: "no-store" }).catch(() => null),
+      ]);
+
+      const gscData = gscRes && gscRes.ok ? await gscRes.json().catch(() => null) : null;
+      const gscQueries: Array<{ query: string; position: number; clicks: number; impressions: number }> =
+        gscData?.success && gscData.connected && Array.isArray(gscData.topQueries)
+          ? gscData.topQueries
+          : [];
+
+      const enrichWithGsc = (list: TrackedKeywordItem[]) => {
+        if (gscQueries.length === 0) return { list, matched: 0 };
+        let matched = 0;
+        const enriched = list.map((kw) => {
+          const hit = gscQueries.find(
+            (q) =>
+              q.query.toLowerCase() === kw.keyword.toLowerCase() ||
+              q.query.toLowerCase().includes(kw.keyword.toLowerCase())
+          );
+          if (!hit) return kw;
+          matched += 1;
+          const livePos = Math.max(1, Math.round(hit.position));
+          return {
+            ...kw,
+            currentPosition: livePos,
+            movement: kw.previousPosition ? kw.previousPosition - livePos : 0,
+            searchVolume: hit.impressions || kw.searchVolume,
+          };
+        });
+        return { list: enriched, matched };
+      };
+
+      if (!kwRes.ok) return;
+      const data = await kwRes.json().catch(() => null);
       if (data?.success && Array.isArray(data.keywords) && data.keywords.length > 0) {
-        setKeywords(data.keywords);
+        const { list, matched } = enrichWithGsc(data.keywords);
+        setKeywords(list);
+        setGscMatchedCount(matched);
         setIsDbBacked(true);
       } else {
         setIsDbBacked(false);
+        setGscMatchedCount(0);
       }
     } catch {
       // Keep baseline if offline
@@ -186,7 +222,11 @@ export function KeywordsTab() {
           <span className="text-[11px] font-semibold text-slate-400 uppercase">Tracked Keywords</span>
           <div className="text-2xl font-bold text-white font-mono mt-1">{keywords.length} Active</div>
           <span className="text-[10px] text-slate-500 font-mono">
-            {isDbBacked ? "Synced with Supabase DB" : "Sample baseline (add keyword to track)"}
+            {isDbBacked
+              ? gscMatchedCount > 0
+                ? `Supabase DB + ${gscMatchedCount} Live GSC Rank`
+                : "Synced with Supabase DB"
+              : "Sample baseline (add keyword to track)"}
           </span>
         </div>
         <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5">
