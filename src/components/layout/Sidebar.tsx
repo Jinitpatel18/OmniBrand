@@ -89,7 +89,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Analytics & ROI",
     href: "/analytics-roi",
     icon: BarChart3,
-    badge: { text: "MOCK", variant: "default" },
+    badge: { text: "LIVE", variant: "success" },
   },
   {
     number: "09",

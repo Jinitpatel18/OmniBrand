@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { SEED_CAMPAIGN_FUNNELS } from "@/lib/seed/analytics-seed";
 import { CampaignFunnelItem, FunnelStage } from "@/types/analytics";
 import { Badge } from "@/components/ui/badge";
@@ -17,11 +17,31 @@ import {
 } from "lucide-react";
 
 export function CampaignFunnelTab() {
+  const [funnels, setFunnels] = useState<CampaignFunnelItem[]>(SEED_CAMPAIGN_FUNNELS);
+  const [isLive, setIsLive] = useState(false);
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>("cmp-01");
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/analytics/summary", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (!active || !res?.success || !Array.isArray(res.campaignFunnels) || res.campaignFunnels.length === 0) {
+          return;
+        }
+        setFunnels(res.campaignFunnels);
+        setSelectedCampaignId(res.campaignFunnels[0].campaignId);
+        setIsLive(true);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const campaign =
-    SEED_CAMPAIGN_FUNNELS.find((c) => c.campaignId === selectedCampaignId) ||
-    SEED_CAMPAIGN_FUNNELS[0];
+    funnels.find((c) => c.campaignId === selectedCampaignId) ||
+    funnels[0];
 
   return (
     <div className="space-y-6">
@@ -30,7 +50,16 @@ export function CampaignFunnelTab() {
         <div>
           <h2 className="text-base font-bold text-white flex items-center gap-2">
             <Filter className="h-4 w-4 text-[var(--brand-primary)]" />
-            <span>Campaign Conversion Funnel & Stage Drop-off</span>
+            <span>Campaign Conversion Funnel &amp; Stage Drop-off</span>
+            <span
+              className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold ${
+                isLive
+                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                  : "bg-slate-700/50 text-slate-300 border border-white/10"
+              }`}
+            >
+              {isLive ? "LIVE CAMPAIGNS" : "SAMPLE BASELINE"}
+            </span>
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
             Stage-by-stage attrition metrics from initial impression through closed-won customer revenue.
@@ -44,7 +73,7 @@ export function CampaignFunnelTab() {
             onChange={(e) => setSelectedCampaignId(e.target.value)}
             className="bg-slate-900 border border-white/15 text-white text-xs rounded-xl px-3 py-1.5 focus:outline-none focus:border-[var(--brand-primary)]"
           >
-            {SEED_CAMPAIGN_FUNNELS.map((cmp) => (
+            {funnels.map((cmp) => (
               <option key={cmp.campaignId} value={cmp.campaignId}>
                 {cmp.campaignName} ({cmp.brandName})
               </option>
