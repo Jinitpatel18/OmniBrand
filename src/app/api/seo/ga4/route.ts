@@ -3,8 +3,9 @@ import { resolveRequestContext, TenantContextError } from "@/lib/context/request
 import { requirePermission, ForbiddenError, UnauthorizedError } from "@/lib/auth/rbac";
 import {
   fetchGa4Report,
-  getValidGoogleSeoToken,
+  GoogleSeoReauthError,
   listGa4Properties,
+  withGoogleSeoAccessToken,
 } from "@/lib/seo/google-seo-client";
 import {
   forbiddenResponse,
@@ -21,48 +22,62 @@ export async function GET(req: NextRequest) {
     const context = await resolveRequestContext(req);
     await requirePermission(context.userId, context.workspaceId, "analytics:read");
 
-    const tokenInfo = await getValidGoogleSeoToken(context.workspaceId, context.userId);
-    if (!tokenInfo) {
+    const requestedProp = new URL(req.url).searchParams.get("propertyId");
+
+    const result = await withGoogleSeoAccessToken(
+      context.workspaceId,
+      context.userId,
+      async (accessToken) => {
+        const properties = await listGa4Properties(accessToken);
+        const activePropertyId =
+          requestedProp && properties.some((p) => p.propertyId === requestedProp)
+            ? requestedProp
+            : properties[0]?.propertyId;
+
+        if (!activePropertyId) {
+          return {
+            properties: [],
+            propertyId: null,
+            channels: [],
+            landingPages: [],
+          };
+        }
+
+        const report = await fetchGa4Report({
+          accessToken,
+          propertyId: activePropertyId,
+          days: 90,
+        });
+
+        return { properties, propertyId: activePropertyId, ...report };
+      }
+    );
+
+    if (!result.ok) {
       return NextResponse.json({
         success: true,
         connected: false,
+        needsReconnect: result.needsReconnect,
         properties: [],
-        diagnostic: `No active GOOGLE_SEO token found for workspace ${context.workspaceId}`,
+        diagnostic: result.reason,
       });
     }
-
-    const properties = await listGa4Properties(tokenInfo.accessToken);
-    const requestedProp = new URL(req.url).searchParams.get("propertyId");
-    const activePropertyId =
-      requestedProp && properties.some((p) => p.propertyId === requestedProp)
-        ? requestedProp
-        : properties[0]?.propertyId;
-
-    if (!activePropertyId) {
-      return NextResponse.json({
-        success: true,
-        connected: true,
-        properties: [],
-        propertyId: null,
-        channels: [],
-        landingPages: [],
-      });
-    }
-
-    const report = await fetchGa4Report({
-      accessToken: tokenInfo.accessToken,
-      propertyId: activePropertyId,
-      days: 90,
-    });
 
     return NextResponse.json({
       success: true,
       connected: true,
-      properties,
-      propertyId: activePropertyId,
-      ...report,
+      ...result.data,
     });
   } catch (err: any) {
+    if (err instanceof GoogleSeoReauthError) {
+      return NextResponse.json({
+        success: true,
+        connected: false,
+        needsReconnect: true,
+        properties: [],
+        diagnostic: err.message,
+      });
+    }
     if (err instanceof UnauthorizedError || err?.statusCode === 401) {
       return unauthorizedResponse(err.message, instance);
     }

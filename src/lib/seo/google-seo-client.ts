@@ -123,10 +123,99 @@ export async function refreshGoogleSeoAccessToken(refreshToken: string) {
   };
 }
 
+export class GoogleSeoApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "GoogleSeoApiError";
+    this.status = status;
+  }
+}
+
+export class GoogleSeoReauthError extends Error {
+  readonly code = "GOOGLE_REAUTH_REQUIRED";
+  readonly statusCode = 401;
+  constructor(message = "Google Search Console / GA4 authorization expired. Please reconnect your Google account.") {
+    super(message);
+    this.name = "GoogleSeoReauthError";
+  }
+}
+
 /**
  * Resolves a valid Google SEO access token for the workspace, automatically
  * refreshing it via the encrypted refresh_token when near/past expiry.
+ * Never returns an expired/dead token if refresh fails — marks the account
+ * DISCONNECTED and returns null so the UI prompts the user to reconnect.
  */
+async function markGoogleSeoDisconnected(
+  supabaseAdmin: ReturnType<typeof createAdminClient>,
+  account: any,
+  reason: string
+) {
+  try {
+    await supabaseAdmin
+      .from("social_accounts")
+      .update({
+        status: "DISCONNECTED",
+        metadata: {
+          ...(account?.metadata || {}),
+          last_auth_error: reason,
+          disconnected_at: new Date().toISOString(),
+        },
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", account.id);
+  } catch (err: any) {
+    console.error("[GOOGLE_SEO_DISCONNECT_UPDATE_ERROR]", err?.message || err);
+  }
+}
+
+async function refreshAndPersistGoogleSeoToken(
+  supabaseAdmin: ReturnType<typeof createAdminClient>,
+  account: any
+): Promise<string> {
+  const encRefresh = account?.metadata?.refreshTokenEncrypted as string | undefined;
+  if (!encRefresh) {
+    const reason = "Missing refresh_token — Google account must be reconnected.";
+    await markGoogleSeoDisconnected(supabaseAdmin, account, reason);
+    throw new GoogleSeoReauthError(reason);
+  }
+
+  let refreshPlain = "";
+  try {
+    refreshPlain = decryptSecret(encRefresh).plaintext;
+  } catch (err: any) {
+    const reason = `Failed to decrypt Google refresh_token: ${err?.message || "decryption error"}`;
+    console.error("[GOOGLE_SEO_DECRYPT_REFRESH_ERROR]", reason);
+    await markGoogleSeoDisconnected(supabaseAdmin, account, reason);
+    throw new GoogleSeoReauthError(reason);
+  }
+
+  try {
+    const refreshed = await refreshGoogleSeoAccessToken(refreshPlain);
+    await supabaseAdmin
+      .from("social_accounts")
+      .update({
+        access_token_encrypted: encryptSecret(refreshed.accessToken),
+        token_expires_at: new Date(Date.now() + refreshed.expiresIn * 1000).toISOString(),
+        status: "CONNECTED",
+        metadata: {
+          ...(account?.metadata || {}),
+          last_auth_error: null,
+          last_refreshed_at: new Date().toISOString(),
+        },
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", account.id);
+    return refreshed.accessToken;
+  } catch (err: any) {
+    const reason = `Google OAuth token refresh failed: ${err?.message || "invalid_grant"}`;
+    console.error("[GOOGLE_SEO_REFRESH_ERROR]", reason);
+    await markGoogleSeoDisconnected(supabaseAdmin, account, reason);
+    throw new GoogleSeoReauthError(reason);
+  }
+}
+
 export async function getValidGoogleSeoToken(
   workspaceId: string,
   userId?: string
@@ -166,32 +255,80 @@ export async function getValidGoogleSeoToken(
   let accessToken = "";
   try {
     accessToken = decryptSecret(account.access_token_encrypted).plaintext;
-  } catch {
-    return null;
+  } catch (err: any) {
+    console.error("[GOOGLE_SEO_DECRYPT_ACCESS_ERROR]", err?.message || err);
+    try {
+      const refreshed = await refreshAndPersistGoogleSeoToken(supabaseAdmin, account);
+      return { accountId: account.id, accessToken: refreshed };
+    } catch {
+      return null;
+    }
   }
 
   const expiresAt = account.token_expires_at ? new Date(account.token_expires_at).getTime() : 0;
-  const encRefresh = account.metadata?.refreshTokenEncrypted as string | undefined;
+  const isNearOrPastExpiry = Boolean(expiresAt && expiresAt - Date.now() < 5 * 60 * 1000);
 
-  if (expiresAt && expiresAt - Date.now() < 5 * 60 * 1000 && encRefresh) {
+  if (isNearOrPastExpiry) {
     try {
-      const refreshPlain = decryptSecret(encRefresh).plaintext;
-      const refreshed = await refreshGoogleSeoAccessToken(refreshPlain);
-      accessToken = refreshed.accessToken;
-      await supabaseAdmin
-        .from("social_accounts")
-        .update({
-          access_token_encrypted: encryptSecret(refreshed.accessToken),
-          token_expires_at: new Date(Date.now() + refreshed.expiresIn * 1000).toISOString(),
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", account.id);
-    } catch {
-      // Fall back to existing token; downstream API call will surface 401 if dead
+      const refreshed = await refreshAndPersistGoogleSeoToken(supabaseAdmin, account);
+      return { accountId: account.id, accessToken: refreshed };
+    } catch (err: any) {
+      return null;
     }
   }
 
   return { accountId: account.id, accessToken };
+}
+
+/**
+ * Executes a Google Search Console / GA4 call with automatic single-retry
+ * token refresh on HTTP 401. Marks the account DISCONNECTED and throws
+ * GoogleSeoReauthError if credentials remain invalid.
+ */
+export async function withGoogleSeoAccessToken<T>(
+  workspaceId: string,
+  userId: string | undefined,
+  fn: (accessToken: string) => Promise<T>
+): Promise<{ ok: true; data: T } | { ok: false; needsReconnect: boolean; reason: string }> {
+  const tokenInfo = await getValidGoogleSeoToken(workspaceId, userId);
+  if (!tokenInfo) {
+    return {
+      ok: false,
+      needsReconnect: true,
+      reason: `No valid GOOGLE_SEO token found for workspace ${workspaceId}`,
+    };
+  }
+
+  try {
+    const data = await fn(tokenInfo.accessToken);
+    return { ok: true, data };
+  } catch (err: any) {
+    if (err instanceof GoogleSeoApiError && err.status === 401) {
+      const supabaseAdmin = createAdminClient();
+      const { data: account } = await supabaseAdmin
+        .from("social_accounts")
+        .select("*")
+        .eq("id", tokenInfo.accountId)
+        .maybeSingle();
+
+      if (!account) {
+        throw new GoogleSeoReauthError("Google SEO account record not found.");
+      }
+
+      const freshAccessToken = await refreshAndPersistGoogleSeoToken(supabaseAdmin, account);
+      try {
+        const retryData = await fn(freshAccessToken);
+        return { ok: true, data: retryData };
+      } catch (retryErr: any) {
+        if (retryErr instanceof GoogleSeoApiError && retryErr.status === 401) {
+          await markGoogleSeoDisconnected(supabaseAdmin, account, retryErr.message);
+          throw new GoogleSeoReauthError(retryErr.message);
+        }
+        throw retryErr;
+      }
+    }
+    throw err;
+  }
 }
 
 export async function listGscSites(accessToken: string): Promise<Array<{ siteUrl: string; permissionLevel: string }>> {
@@ -201,7 +338,10 @@ export async function listGscSites(accessToken: string): Promise<Array<{ siteUrl
   });
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.error?.message || `GSC sites fetch failed (HTTP ${res.status})`);
+    throw new GoogleSeoApiError(
+      data?.error?.message || `GSC sites fetch failed (HTTP ${res.status})`,
+      res.status
+    );
   }
   return (data?.siteEntry || []).map((s: any) => ({
     siteUrl: String(s.siteUrl || ""),
@@ -239,7 +379,10 @@ export async function fetchGscPerformance(args: {
     });
     const data: any = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data?.error?.message || `GSC query failed (HTTP ${res.status})`);
+      throw new GoogleSeoApiError(
+        data?.error?.message || `GSC query failed (HTTP ${res.status})`,
+        res.status
+      );
     }
     return Array.isArray(data?.rows) ? data.rows : [];
   };
@@ -289,7 +432,10 @@ export async function listGa4Properties(
   });
   const data: any = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.error?.message || `GA4 properties fetch failed (HTTP ${res.status})`);
+    throw new GoogleSeoApiError(
+      data?.error?.message || `GA4 properties fetch failed (HTTP ${res.status})`,
+      res.status
+    );
   }
   const list: Array<{ propertyId: string; displayName: string }> = [];
   for (const acc of data?.accountSummaries || []) {
@@ -328,7 +474,10 @@ export async function fetchGa4Report(args: {
     });
     const data: any = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data?.error?.message || `GA4 report failed (HTTP ${res.status})`);
+      throw new GoogleSeoApiError(
+        data?.error?.message || `GA4 report failed (HTTP ${res.status})`,
+        res.status
+      );
     }
     return data;
   };

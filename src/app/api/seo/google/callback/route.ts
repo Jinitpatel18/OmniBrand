@@ -33,6 +33,22 @@ export async function GET(req: NextRequest) {
     const expiresAt = new Date(Date.now() + tokens.expiresIn * 1000).toISOString();
 
     const supabaseAdmin = createAdminClient();
+
+    // Preserve any existing refresh token if Google omits refresh_token on reconnect
+    const { data: existing } = await supabaseAdmin
+      .from("social_accounts")
+      .select("metadata")
+      .eq("workspace_id", state.workspaceId)
+      .eq("provider", "GOOGLE_SEO")
+      .eq("platform", "GOOGLE_SEO")
+      .eq("external_account_id", state.userId)
+      .maybeSingle();
+
+    const prevMetadata = (existing?.metadata as Record<string, unknown> | null) || {};
+    const refreshTokenEncrypted = tokens.refreshToken
+      ? encryptSecret(tokens.refreshToken)
+      : (prevMetadata.refreshTokenEncrypted as string | undefined);
+
     const { error: upsertErr } = await supabaseAdmin
       .from("social_accounts")
       .upsert(
@@ -47,11 +63,11 @@ export async function GET(req: NextRequest) {
           scopes: [...GOOGLE_SEO_OAUTH_SCOPES],
           status: "CONNECTED",
           metadata: {
+            ...prevMetadata,
             connected_by: state.userId,
             via: "oauth",
-            refreshTokenEncrypted: tokens.refreshToken
-              ? encryptSecret(tokens.refreshToken)
-              : undefined,
+            last_auth_error: null,
+            ...(refreshTokenEncrypted ? { refreshTokenEncrypted } : {}),
           },
           updated_at: nowIso,
         },
