@@ -216,16 +216,15 @@ async function refreshAndPersistGoogleSeoToken(
   }
 }
 
-export async function getValidGoogleSeoToken(
+async function resolveGoogleSeoAccountAndToken(
   workspaceId: string,
   userId?: string
 ): Promise<{
-  accountId: string;
+  account: any;
   accessToken: string;
-  errorReason?: string;
 } | null> {
   const supabaseAdmin = createAdminClient();
-  let { data: account } = await supabaseAdmin
+  let { data: account, error: wsErr } = await supabaseAdmin
     .from("social_accounts")
     .select("*")
     .eq("workspace_id", workspaceId)
@@ -235,6 +234,10 @@ export async function getValidGoogleSeoToken(
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+
+  if (wsErr) {
+    console.error("[GOOGLE_SEO_WORKSPACE_QUERY_ERROR]", wsErr.message);
+  }
 
   if (!account && userId) {
     const byUser = await supabaseAdmin
@@ -247,6 +250,9 @@ export async function getValidGoogleSeoToken(
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle();
+    if (byUser.error) {
+      console.error("[GOOGLE_SEO_USER_QUERY_ERROR]", byUser.error.message);
+    }
     account = byUser.data;
   }
 
@@ -257,27 +263,36 @@ export async function getValidGoogleSeoToken(
     accessToken = decryptSecret(account.access_token_encrypted).plaintext;
   } catch (err: any) {
     console.error("[GOOGLE_SEO_DECRYPT_ACCESS_ERROR]", err?.message || err);
-    try {
-      const refreshed = await refreshAndPersistGoogleSeoToken(supabaseAdmin, account);
-      return { accountId: account.id, accessToken: refreshed };
-    } catch {
-      return null;
-    }
+    const refreshed = await refreshAndPersistGoogleSeoToken(supabaseAdmin, account);
+    return { account, accessToken: refreshed };
   }
 
   const expiresAt = account.token_expires_at ? new Date(account.token_expires_at).getTime() : 0;
   const isNearOrPastExpiry = Boolean(expiresAt && expiresAt - Date.now() < 5 * 60 * 1000);
 
   if (isNearOrPastExpiry) {
-    try {
-      const refreshed = await refreshAndPersistGoogleSeoToken(supabaseAdmin, account);
-      return { accountId: account.id, accessToken: refreshed };
-    } catch (err: any) {
-      return null;
-    }
+    const refreshed = await refreshAndPersistGoogleSeoToken(supabaseAdmin, account);
+    return { account, accessToken: refreshed };
   }
 
-  return { accountId: account.id, accessToken };
+  return { account, accessToken };
+}
+
+export async function getValidGoogleSeoToken(
+  workspaceId: string,
+  userId?: string
+): Promise<{
+  accountId: string;
+  accessToken: string;
+  errorReason?: string;
+} | null> {
+  try {
+    const resolved = await resolveGoogleSeoAccountAndToken(workspaceId, userId);
+    if (!resolved) return null;
+    return { accountId: resolved.account.id, accessToken: resolved.accessToken };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -290,39 +305,35 @@ export async function withGoogleSeoAccessToken<T>(
   userId: string | undefined,
   fn: (accessToken: string) => Promise<T>
 ): Promise<{ ok: true; data: T } | { ok: false; needsReconnect: boolean; reason: string }> {
-  const tokenInfo = await getValidGoogleSeoToken(workspaceId, userId);
-  if (!tokenInfo) {
+  const resolved = await resolveGoogleSeoAccountAndToken(workspaceId, userId);
+  if (!resolved) {
     return {
       ok: false,
       needsReconnect: true,
-      reason: `No valid GOOGLE_SEO token found for workspace ${workspaceId}`,
+      reason: `No active GOOGLE_SEO account found for workspace ${workspaceId}. Please click Connect Google Search Console & GA4.`,
     };
   }
 
   try {
-    const data = await fn(tokenInfo.accessToken);
+    const data = await fn(resolved.accessToken);
     return { ok: true, data };
   } catch (err: any) {
     if (err instanceof GoogleSeoApiError && err.status === 401) {
+      console.warn("[GOOGLE_SEO_401_RETRY]", err.message);
       const supabaseAdmin = createAdminClient();
-      const { data: account } = await supabaseAdmin
-        .from("social_accounts")
-        .select("*")
-        .eq("id", tokenInfo.accountId)
-        .maybeSingle();
-
-      if (!account) {
-        throw new GoogleSeoReauthError("Google SEO account record not found.");
-      }
-
-      const freshAccessToken = await refreshAndPersistGoogleSeoToken(supabaseAdmin, account);
+      const freshAccessToken = await refreshAndPersistGoogleSeoToken(
+        supabaseAdmin,
+        resolved.account
+      );
       try {
         const retryData = await fn(freshAccessToken);
         return { ok: true, data: retryData };
       } catch (retryErr: any) {
         if (retryErr instanceof GoogleSeoApiError && retryErr.status === 401) {
-          await markGoogleSeoDisconnected(supabaseAdmin, account, retryErr.message);
-          throw new GoogleSeoReauthError(retryErr.message);
+          await markGoogleSeoDisconnected(supabaseAdmin, resolved.account, retryErr.message);
+          throw new GoogleSeoReauthError(
+            `Google rejected the refreshed token (401): ${retryErr.message}`
+          );
         }
         throw retryErr;
       }

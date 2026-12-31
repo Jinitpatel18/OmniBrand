@@ -64,6 +64,12 @@ export function Analytics4Tab() {
         if (Array.isArray(data.landingPages) && data.landingPages.length > 0) setLandingPages(data.landingPages);
       } else {
         setConnected(false);
+        if (data?.diagnostic) {
+          console.info("[GA4_STATUS]", data.diagnostic);
+          if (data?.needsReconnect && !String(data.diagnostic).startsWith("No active GOOGLE_SEO")) {
+            setApiError(data.diagnostic);
+          }
+        }
       }
     } catch (err: any) {
       setApiError(err?.message || "Failed to reach GA4 API");

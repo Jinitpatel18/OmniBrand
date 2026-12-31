@@ -77,6 +77,9 @@ export function SearchConsoleTab() {
         setConnected(false);
         if (data?.diagnostic) {
           console.info("[GSC_STATUS]", data.diagnostic);
+          if (data?.needsReconnect && !String(data.diagnostic).startsWith("No active GOOGLE_SEO")) {
+            setApiError(data.diagnostic);
+          }
         }
       }
     } catch (err: any) {
