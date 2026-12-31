@@ -30,21 +30,33 @@ export function ChannelPerformanceTab() {
         if (!active || !res?.success || !Array.isArray(res.channelBreakdown) || res.channelBreakdown.length === 0) {
           return;
         }
-        const mapped: ChannelPerformanceItem[] = res.channelBreakdown.map((c: any) => ({
-          id: c.id,
-          channel: c.channel,
-          color: c.color || "#6366F1",
-          spend: Number(c.spend || 0),
-          revenue: Number(c.revenue || 0),
-          roas: Number(c.roas || 0),
-          leads: Number(c.leads || 0),
-          conversions: Number(c.conversions || 0),
-          cac: Number(c.cac || 0),
-          ctr: Number(c.ctr || 0),
-          impressions: Number(c.posts || 0) * 450,
-          clicks: Number(c.posts || 0) * 20,
-          dataQuality: "ACTUAL",
-        }));
+        const mapped: ChannelPerformanceItem[] = res.channelBreakdown.map((c: any) => {
+          const spend = Number(c.spend || 0);
+          const revenue = Number(c.revenue || 0);
+          const leads = Number(c.leads || 0);
+          const conversions = Number(c.conversions || 0);
+          const roas = spend > 0 ? Number((revenue / spend).toFixed(2)) : 0;
+          const roi = spend > 0 ? Number((((revenue - spend) / spend) * 100).toFixed(1)) : 0;
+          const cpl = leads > 0 ? Number((spend / leads).toFixed(2)) : 0;
+          const cpa = conversions > 0 ? Number((spend / conversions).toFixed(2)) : 0;
+          return {
+            id: c.id,
+            channel: c.channel,
+            color: c.color || "#6366F1",
+            spend,
+            revenue,
+            roas,
+            roi,
+            cpl,
+            cpa,
+            leads,
+            conversions,
+            ctr: Number(c.ctr || 0),
+            impressions: Number(c.posts || 0) * 450,
+            clicks: Number(c.posts || 0) * 20,
+            dataQuality: "ACTUAL",
+          };
+        });
         setData(mapped);
         setIsLive(true);
       })
@@ -134,7 +146,7 @@ export function ChannelPerformanceTab() {
                 <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: c.color }} />
                 <span className="text-slate-700 dark:text-slate-300 font-medium">{c.channel}</span>
                 <span className="text-slate-500 font-mono text-[10px]">
-                  {((c.revenue / totalRevenue) * 100).toFixed(0)}%
+                  {totalRevenue > 0 ? ((c.revenue / totalRevenue) * 100).toFixed(0) : "0"}%
                 </span>
               </div>
             ))}
@@ -250,35 +262,37 @@ export function ChannelPerformanceTab() {
                     ${item.revenue.toLocaleString()}
                   </td>
                   <td className="py-3.5 px-3 text-right font-mono text-slate-400">
-                    ${item.cpl.toFixed(2)}
+                    ${Number(item.cpl ?? 0).toFixed(2)}
                   </td>
                   <td className="py-3.5 px-3 text-right font-mono text-slate-300">
-                    ${item.cpa.toFixed(2)}
+                    ${Number(item.cpa ?? 0).toFixed(2)}
                   </td>
                   <td className="py-3.5 px-3 text-right font-mono">
                     <span
                       className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-bold ${
-                        item.roas >= 4
+                        Number(item.roas ?? 0) >= 4
                           ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                          : item.roas >= 2
+                          : Number(item.roas ?? 0) >= 2
                           ? "bg-amber-500/15 text-amber-400 border border-amber-500/30"
                           : "bg-rose-500/15 text-rose-400 border border-rose-500/30"
                       }`}
                     >
-                      {item.roas.toFixed(2)}x
+                      {Number(item.roas ?? 0).toFixed(2)}x
                     </span>
                   </td>
                   <td className="py-3.5 px-4 text-right font-mono">
                     <span
                       className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-bold ${
-                        item.roi >= 200
+                        Number(item.roi ?? 0) >= 200
                           ? "bg-cyan-500/15 text-cyan-400 border border-cyan-500/30"
-                          : item.roi > 0
+                          : Number(item.roi ?? 0) > 0
                           ? "bg-blue-500/15 text-blue-400 border border-blue-500/30"
                           : "bg-rose-500/15 text-rose-400 border border-rose-500/30"
                       }`}
                     >
-                      {item.roi > 0 ? `+${item.roi.toFixed(1)}%` : `${item.roi.toFixed(1)}%`}
+                      {Number(item.roi ?? 0) > 0
+                        ? `+${Number(item.roi ?? 0).toFixed(1)}%`
+                        : `${Number(item.roi ?? 0).toFixed(1)}%`}
                     </span>
                   </td>
                 </tr>

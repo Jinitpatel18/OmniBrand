@@ -172,10 +172,38 @@ export async function GET(req: NextRequest) {
           leadToCustomerRate: mqls > 0 ? Number(((closedWon / mqls) * 100).toFixed(1)) : 0,
         },
         stages: [
-          { stage: "Targeted Channels / Reach", count: impressions, conversionFromPrev: 100, dropoffPct: 0 },
-          { stage: "Engaged Clicks (Est.)", count: clicks, conversionFromPrev: 4.5, dropoffPct: 95.5 },
-          { stage: "Captured Leads", count: mqls, conversionFromPrev: 18, dropoffPct: 82 },
-          { stage: "Converted Deals", count: closedWon, conversionFromPrev: 25, dropoffPct: 75 },
+          {
+            key: "impressions",
+            name: "Targeted Reach",
+            count: impressions,
+            label: impressions.toLocaleString(),
+            conversionRate: 100,
+            dropOffRate: 0,
+          },
+          {
+            key: "clicks",
+            name: "Engaged Clicks",
+            count: clicks,
+            label: clicks.toLocaleString(),
+            conversionRate: 4.5,
+            dropOffRate: 95.5,
+          },
+          {
+            key: "leads",
+            name: "Captured Leads",
+            count: mqls,
+            label: mqls.toLocaleString(),
+            conversionRate: 0.8,
+            dropOffRate: 82,
+          },
+          {
+            key: "deals",
+            name: "Converted Deals",
+            count: closedWon,
+            label: closedWon.toLocaleString(),
+            conversionRate: 0.2,
+            dropOffRate: 75,
+          },
         ],
       };
     });
