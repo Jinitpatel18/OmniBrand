@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { MOCK_CRM_CONTACTS } from "@/lib/mock-data/crm";
 import { resolveRequestContext, TenantContextError } from "@/lib/context/request-context";
 import { resolveTenantWorkspace, UUID_REGEX } from "@/lib/db/tenant-resolver";
+import { writeAuditLog } from "@/lib/audit/audit-logger";
 import {
   badRequestResponse,
   forbiddenResponse,
@@ -144,6 +145,16 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    await writeAuditLog({
+      workspaceId: context.workspaceId,
+      actorId: context.userId,
+      action: "CRM_CONTACT_CREATED",
+      entityType: "Contact",
+      entityId: newContact.id,
+      metadata: { name: newContact.name, lifecycleStage: newContact.lifecycle_stage },
+      ipAddress: context.ipAddress,
+    }).catch(() => undefined);
+
     return NextResponse.json({
       success: true,
       contact: newContact,
@@ -154,5 +165,117 @@ export async function POST(request: NextRequest) {
     }
     console.error("[CONTACTS_POST_ERROR]", err);
     return serverErrorResponse(err.message || "Failed to create CRM contact", instance);
+  }
+}
+
+const UpdateContactSchema = z.object({
+  id: z.string().min(1, "Contact id is required"),
+  lifecycleStage: z.enum(["LEAD", "MQL", "SQL", "OPPORTUNITY", "CUSTOMER", "CHURNED"]).optional(),
+  leadScore: z.number().int().min(0).max(100).optional(),
+  attributedRevenue: z.number().min(0).optional(),
+  consentStatus: z.enum(["OPTED_IN", "OPTED_OUT", "PENDING"]).optional(),
+  company: z.string().optional(),
+});
+
+export async function PATCH(request: NextRequest) {
+  const instance = "/api/contacts";
+  try {
+    const context = await resolveRequestContext(request);
+    const workspace = await resolveTenantWorkspace(context.workspaceId, context.organizationId);
+    if (!workspace) {
+      return notFoundResponse(`Workspace '${context.workspaceId}' not found`, instance);
+    }
+
+    const body = await request.json().catch(() => ({}));
+    const parsed = UpdateContactSchema.safeParse(body);
+    if (!parsed.success) {
+      return badRequestResponse(parsed.error.errors[0]?.message || "Validation failed", instance);
+    }
+
+    const { id, lifecycleStage, leadScore, attributedRevenue, consentStatus, company } = parsed.data;
+    if (!UUID_REGEX.test(id)) {
+      return badRequestResponse("Valid contact UUID 'id' is required", instance);
+    }
+
+    const updatePayload: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (lifecycleStage !== undefined) updatePayload.lifecycle_stage = lifecycleStage;
+    if (leadScore !== undefined) updatePayload.lead_score = leadScore;
+    if (attributedRevenue !== undefined) updatePayload.attributed_revenue = attributedRevenue;
+    if (consentStatus !== undefined) updatePayload.consent_status = consentStatus;
+    if (company !== undefined) updatePayload.company = company;
+
+    const supabaseAdmin = createAdminClient();
+    const { data: updated, error } = await supabaseAdmin
+      .from("contacts")
+      .update(updatePayload)
+      .eq("id", id)
+      .eq("workspace_id", workspace.id)
+      .select("*")
+      .single();
+
+    if (error || !updated) {
+      return serverErrorResponse(error?.message || "Failed to update contact", instance);
+    }
+
+    await writeAuditLog({
+      workspaceId: context.workspaceId,
+      actorId: context.userId,
+      action: "CRM_CONTACT_UPDATED",
+      entityType: "Contact",
+      entityId: id,
+      metadata: updatePayload,
+      ipAddress: context.ipAddress,
+    }).catch(() => undefined);
+
+    return NextResponse.json({ success: true, contact: updated });
+  } catch (err: any) {
+    if (err instanceof TenantContextError) {
+      return forbiddenResponse(err.message, instance);
+    }
+    return serverErrorResponse(err?.message || "Failed to update CRM contact", instance);
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const instance = "/api/contacts";
+  try {
+    const context = await resolveRequestContext(request);
+    const workspace = await resolveTenantWorkspace(context.workspaceId, context.organizationId);
+    if (!workspace) {
+      return notFoundResponse(`Workspace '${context.workspaceId}' not found`, instance);
+    }
+
+    const id = new URL(request.url).searchParams.get("id") || "";
+    if (!UUID_REGEX.test(id)) {
+      return badRequestResponse("Valid contact UUID 'id' is required", instance);
+    }
+
+    const supabaseAdmin = createAdminClient();
+    const { error } = await supabaseAdmin
+      .from("contacts")
+      .delete()
+      .eq("id", id)
+      .eq("workspace_id", workspace.id);
+
+    if (error) {
+      return serverErrorResponse(error.message || "Failed to delete contact", instance);
+    }
+
+    await writeAuditLog({
+      workspaceId: context.workspaceId,
+      actorId: context.userId,
+      action: "CRM_CONTACT_DELETED",
+      entityType: "Contact",
+      entityId: id,
+      metadata: { deletedId: id },
+      ipAddress: context.ipAddress,
+    }).catch(() => undefined);
+
+    return NextResponse.json({ success: true, deletedId: id });
+  } catch (err: any) {
+    if (err instanceof TenantContextError) {
+      return forbiddenResponse(err.message, instance);
+    }
+    return serverErrorResponse(err?.message || "Failed to delete CRM contact", instance);
   }
 }

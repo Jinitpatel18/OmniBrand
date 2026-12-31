@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
     await requirePermission(context.userId, context.workspaceId, "analytics:read");
 
     const supabaseAdmin = createAdminClient();
-    const [campaignsRes, jobsRes, leadsRes, accountsRes, runsRes] = await Promise.all([
+    const [campaignsRes, jobsRes, contactsRes, accountsRes, runsRes] = await Promise.all([
       supabaseAdmin
         .from("campaigns")
         .select("id, name, status, budget, spend, channels, brand_id, created_at")
@@ -52,8 +52,8 @@ export async function GET(req: NextRequest) {
         .eq("workspace_id", workspace.id)
         .order("created_at", { ascending: false }),
       supabaseAdmin
-        .from("leads")
-        .select("id, status, source_channel, estimated_value, created_at")
+        .from("contacts")
+        .select("id, lifecycle_stage, source, attributed_revenue, created_at")
         .eq("workspace_id", workspace.id),
       supabaseAdmin
         .from("social_accounts")
@@ -68,7 +68,7 @@ export async function GET(req: NextRequest) {
 
     const campaigns = campaignsRes.data || [];
     const jobs = jobsRes.data || [];
-    const leads = leadsRes.data || [];
+    const leads = contactsRes.data || [];
     const accounts = accountsRes.data || [];
     const agentRuns = runsRes.data || [];
 
@@ -81,9 +81,13 @@ export async function GET(req: NextRequest) {
       (j: any) => j.overall_status === "FAILED" || j.overall_status === "DLQ"
     ).length;
     const queuedPosts = jobs.filter((j: any) => j.overall_status === "QUEUED").length;
-    const pipelineValue = leads.reduce((s, l: any) => s + Number(l.estimated_value || 0), 0);
+    const pipelineValue = leads.reduce((s, l: any) => s + Number(l.attributed_revenue || 0), 0);
     const qualifiedLeads = leads.filter(
-      (l: any) => l.status === "QUALIFIED" || l.status === "CONVERTED"
+      (l: any) =>
+        l.lifecycle_stage === "MQL" ||
+        l.lifecycle_stage === "SQL" ||
+        l.lifecycle_stage === "OPPORTUNITY" ||
+        l.lifecycle_stage === "CUSTOMER"
     ).length;
 
     const hasRealData =
@@ -119,10 +123,10 @@ export async function GET(req: NextRequest) {
     }
 
     for (const l of leads as any[]) {
-      const st = ensureCh(l.source_channel || "OTHER");
+      const st = ensureCh(l.source || "OTHER");
       st.leads += 1;
-      st.revenue += Number(l.estimated_value || 0);
-      if (l.status === "CONVERTED") st.conversions += 1;
+      st.revenue += Number(l.attributed_revenue || 0);
+      if (l.lifecycle_stage === "CUSTOMER") st.conversions += 1;
     }
 
     for (const a of accounts as any[]) {

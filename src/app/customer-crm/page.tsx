@@ -47,10 +47,11 @@ import {
 type CrmView = "TABLE" | "PIPELINE" | "SEGMENTS";
 
 export default function CustomerCrmPage() {
-  const { brands, activeBrandId, setCreateModalOpen } = useAppStore();
+  const { brands, activeBrandId, currentUser, setCreateModalOpen } = useAppStore();
   const activeBrand = brands.find((b) => b.id === activeBrandId) || brands[0];
 
   const [contacts, setContacts] = useState<CrmContactItem[]>(MOCK_CRM_CONTACTS);
+  const [isDbBacked, setIsDbBacked] = useState(false);
   const [savedSegments, setSavedSegments] = useState<SavedSegment[]>(MOCK_SAVED_SEGMENTS);
   const [activeView, setActiveView] = useState<CrmView>("TABLE");
   const [selectedContact, setSelectedContact] = useState<CrmContactItem | null>(null);
@@ -73,8 +74,7 @@ export default function CustomerCrmPage() {
       .then((res) => res.json())
       .then((data) => {
         if (data?.contacts && Array.isArray(data.contacts) && data.contacts.length > 0) {
-          setContacts((prev) => {
-            const dbList: CrmContactItem[] = data.contacts.map((c: any) => ({
+          const dbList: CrmContactItem[] = data.contacts.map((c: any) => ({
               id: c.id,
               workspaceId: c.workspace_id || c.workspaceId,
               name: c.name,
@@ -94,7 +94,7 @@ export default function CustomerCrmPage() {
               ltvEstimate: 0,
               firstTouchCampaign: "Website Consultation",
               lastTouchCampaign: "Direct Inbound",
-              owner: "Elena Rostova",
+              owner: currentUser?.name || "Workspace Owner",
               tags: ["#real-lead", "#live-database"],
               journeyMembership: [],
               interactions: [],
@@ -112,11 +112,9 @@ export default function CustomerCrmPage() {
               ],
             }));
 
-            // Merge avoiding duplicates
-            const existingIds = new Set(dbList.map((d) => d.id));
-            const remainingMock = prev.filter((p) => !existingIds.has(p.id));
-            return [...dbList, ...remainingMock];
-          });
+          // Show real Supabase database contacts cleanly without mixing mock contacts
+          setContacts(dbList);
+          setIsDbBacked(true);
         }
       })
       .catch((err) => console.warn("Could not sync DB contacts:", err));
@@ -174,7 +172,7 @@ export default function CustomerCrmPage() {
         ltvEstimate: 0,
         firstTouchCampaign: "Website Consultation",
         lastTouchCampaign: "Direct Inbound",
-        owner: "Elena Rostova",
+        owner: currentUser?.name || "Workspace Owner",
         tags: ["#real-lead", "#live-database"],
         journeyMembership: [],
         interactions: [],
@@ -192,7 +190,8 @@ export default function CustomerCrmPage() {
         ],
       };
 
-      setContacts((prev) => [newContactItem, ...prev]);
+      setContacts((prev) => (isDbBacked ? [newContactItem, ...prev] : [newContactItem]));
+      setIsDbBacked(true);
       setIsAddModalOpen(false);
       setNewContactName("");
       setNewContactEmail("");
@@ -225,7 +224,7 @@ export default function CustomerCrmPage() {
   }, [contacts]);
 
   // Handlers
-  const handleUpdateStage = (contactId: string, stage: LifecycleStage) => {
+  const handleUpdateStage = async (contactId: string, stage: LifecycleStage) => {
     setContacts((prev) =>
       prev.map((c) => {
         if (c.id === contactId) {
@@ -241,7 +240,15 @@ export default function CustomerCrmPage() {
     if (selectedContact?.id === contactId) {
       setSelectedContact((prev) => (prev ? { ...prev, lifecycleStage: stage } : null));
     }
-    setCrmToast(`Advanced contact stage to '${stage}'.`);
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(contactId);
+    if (isUuid) {
+      fetch("/api/contacts", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: contactId, lifecycleStage: stage }),
+      }).catch(() => undefined);
+    }
+    setCrmToast(`Updated contact stage to '${stage}'.`);
     setTimeout(() => setCrmToast(null), 3000);
   };
 
@@ -275,6 +282,15 @@ export default function CustomerCrmPage() {
             <Badge variant="brand" size="sm">
               {activeBrand?.name}
             </Badge>
+            <span
+              className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold ${
+                isDbBacked
+                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                  : "bg-slate-700/50 text-slate-300 border border-white/10"
+              }`}
+            >
+              {isDbBacked ? "LIVE DATABASE" : "SAMPLE BASELINE"}
+            </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-3xl">
             Unified profile resolution, cross-channel touchpoint timelines, lead scoring, and automated journey membership tracking.

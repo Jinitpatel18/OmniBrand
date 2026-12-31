@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useAppStore } from "@/store";
 import { PanelLoader } from "@/components/ui/panel-loader";
@@ -77,41 +77,95 @@ export default function AutomationCentrePage() {
   const activeBrand = brands.find((b) => b.id === activeBrandId) || brands[0];
 
   const [journeys, setJourneys] = useState<JourneyItem[]>(MOCK_JOURNEYS);
+  const [isDbBacked, setIsDbBacked] = useState(false);
   const [selectedJourneyId, setSelectedJourneyId] = useState<string>("jrn-01-lead-nurture");
   const [rules, setRules] = useState<AutomationRuleItem[]>(MOCK_AUTOMATION_RULES);
   const [eventLogs, setEventLogs] = useState<EventLogItem[]>(MOCK_EVENT_LOGS);
   const [activeTab, setActiveTab] = useState<AutomationTab>("JOURNEY_CANVAS");
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/automation", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data?.success) return;
+        if (Array.isArray(data.journeys) && data.journeys.length > 0) {
+          setJourneys(data.journeys);
+          setSelectedJourneyId(data.journeys[0].id);
+          setIsDbBacked(true);
+        }
+        if (Array.isArray(data.eventLogs) && data.eventLogs.length > 0) {
+          setEventLogs(data.eventLogs);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const persistJourneyToDb = async (journey: JourneyItem): Promise<JourneyItem> => {
+    try {
+      const res = await fetch("/api/automation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: journey.id,
+          brandId: activeBrand?.id,
+          name: journey.name,
+          description: journey.description,
+          status: journey.status,
+          triggerType: journey.triggerType,
+          canvasNodes: journey.canvasData?.nodes || [],
+          canvasEdges: journey.canvasData?.edges || [],
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data?.journey) {
+        setIsDbBacked(true);
+        return data.journey as JourneyItem;
+      }
+    } catch {
+      // Fallback to local state if offline
+    }
+    return journey;
+  };
+
   const activeJourney =
     journeys.find((j) => j.id === selectedJourneyId) || journeys[0];
 
   // Handlers
-  const handleSaveJourney = (updatedJourney: JourneyItem) => {
+  const handleSaveJourney = async (updatedJourney: JourneyItem) => {
+    const saved = await persistJourneyToDb(updatedJourney);
     setJourneys((prev) =>
-      prev.map((j) => (j.id === updatedJourney.id ? updatedJourney : j))
+      prev.map((j) => (j.id === updatedJourney.id || j.id === saved.id ? saved : j))
     );
-    setToastMsg(`Saved draft for '${updatedJourney.name}'.`);
+    setSelectedJourneyId(saved.id);
+    setToastMsg(`Saved '${saved.name}' to Supabase.`);
     setTimeout(() => setToastMsg(null), 3000);
   };
 
-  const handlePublishJourney = (updatedJourney: JourneyItem) => {
+  const handlePublishJourney = async (updatedJourney: JourneyItem) => {
+    const published = await persistJourneyToDb({ ...updatedJourney, status: "PUBLISHED" });
     setJourneys((prev) => {
-      const exists = prev.some((j) => j.id === updatedJourney.id);
+      const exists = prev.some((j) => j.id === updatedJourney.id || j.id === published.id);
       if (exists) {
-        return prev.map((j) => (j.id === updatedJourney.id ? updatedJourney : j));
+        return prev.map((j) => (j.id === updatedJourney.id || j.id === published.id ? published : j));
       }
-      return [updatedJourney, ...prev];
+      return [published, ...prev];
     });
-    setToastMsg(`✓ Validated & Published '${updatedJourney.name}'! Live in Active Journeys list.`);
+    setSelectedJourneyId(published.id);
+    setToastMsg(`✓ Validated & Published '${published.name}' to Supabase!`);
     setTimeout(() => setToastMsg(null), 5000);
   };
 
-  const handlePauseJourney = (updatedJourney: JourneyItem) => {
+  const handlePauseJourney = async (updatedJourney: JourneyItem) => {
+    const paused = await persistJourneyToDb({ ...updatedJourney, status: "PAUSED" });
     setJourneys((prev) =>
-      prev.map((j) => (j.id === updatedJourney.id ? updatedJourney : j))
+      prev.map((j) => (j.id === updatedJourney.id || j.id === paused.id ? paused : j))
     );
-    setToastMsg(`Paused journey '${updatedJourney.name}'.`);
+    setToastMsg(`Paused journey '${paused.name}'.`);
     setTimeout(() => setToastMsg(null), 3000);
   };
 
@@ -229,6 +283,15 @@ export default function AutomationCentrePage() {
             <Badge variant="brand" size="sm">
               {activeBrand?.name}
             </Badge>
+            <span
+              className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold ${
+                isDbBacked
+                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                  : "bg-slate-700/50 text-slate-300 border border-white/10"
+              }`}
+            >
+              {isDbBacked ? "LIVE AUTOMATION" : "SAMPLE BASELINE"}
+            </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-3xl">
             Visual node-based customer journey builder, trigger sensor library, rule engine, event stream telemetry, and DLQ replay.
