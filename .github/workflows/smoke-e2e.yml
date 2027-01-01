@@ -1,0 +1,54 @@
+name: OmniBrand OS Live Smoke & E2E
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Target URL to smoke test"
+        required: false
+        default: "https://omnibrand-ten.vercel.app"
+  schedule:
+    # Daily 03:00 UTC (08:30 AM IST) automated health, SEO & auth smoke check
+    - cron: "0 3 * * *"
+
+jobs:
+  api-and-browser-smoke:
+    name: API, SEO & Playwright Browser Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SMOKE_BASE_URL: ${{ github.event.inputs.base_url || 'https://omnibrand-ten.vercel.app' }}
+      SMOKE_TEST_EMAIL: ${{ secrets.SMOKE_TEST_EMAIL }}
+      SMOKE_TEST_PASSWORD: ${{ secrets.SMOKE_TEST_PASSWORD }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Fast API, SEO & Security Smoke
+        run: npm run smoke:api
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright Browser Smoke Suite
+        run: npm run smoke:e2e
+
+      - name: Upload Playwright Report & Traces on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-smoke-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
