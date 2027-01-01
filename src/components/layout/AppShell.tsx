@@ -101,6 +101,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [brands, activeBrandId, applyBrandColorsToDom]);
 
+  const PUBLIC_PATHS = new Set([
+    "/",
+    "/signin",
+    "/sign-up",
+    "/privacy-policy",
+    "/terms",
+    "/data-deletion",
+  ]);
+  const isPublicPath = PUBLIC_PATHS.has(pathname);
+
+  // Render public routes immediately on SSR & first paint so crawlers (Googlebot,
+  // AI search engines, and Live Site Audit) receive real HTML & <h1> instead of a spinner.
+  if (isPublicPath && (!mounted || !isAuthenticated)) {
+    return <ErrorBoundary>{children}</ErrorBoundary>;
+  }
+
   if (!mounted || (!isAuthenticated && !sessionChecked)) {
     // Avoid hydration layout & auth portal flash during OAuth redirect
     return (
@@ -112,14 +128,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // User Journey Gate: allow Landing Page, auth routes, and public legal pages when unauthenticated
   if (!isAuthenticated) {
-    if (
-      pathname === "/" ||
-      pathname === "/signin" ||
-      pathname === "/sign-up" ||
-      pathname === "/privacy-policy" ||
-      pathname === "/terms" ||
-      pathname === "/data-deletion"
-    ) {
+    if (isPublicPath) {
       return <ErrorBoundary>{children}</ErrorBoundary>;
     }
     return <AuthPortal />;

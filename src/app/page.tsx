@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   // "| OmniBrand OS" after this already-brand-prefixed title.
   title: { absolute: "OmniBrand OS — Run Every Brand. Publish Everywhere." },
   description:
-    "OmniBrand OS unifies social publishing, WhatsApp/RCS/SMS, brand-aware AI content, CRM and revenue attribution in one friendly workspace for agencies and multi-brand teams. Get started in seconds — no technical skills needed.",
+    "OmniBrand OS unifies social publishing, WhatsApp, email, brand-aware AI content, CRM, SEO and revenue attribution in one workspace for agencies.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "OmniBrand OS — Run Every Brand. Publish Everywhere.",

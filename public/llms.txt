@@ -1,0 +1,37 @@
+# OmniBrand OS
+
+> OmniBrand OS is an enterprise, multi-tenant AI-powered marketing and customer engagement platform unifying social publishing, omnichannel messaging, brand-aware AI content, CRM, SEO/GEO, automation, and revenue attribution in one workspace.
+
+## Canonical Website
+- Homepage: https://omnibrand-ten.vercel.app/
+- Sitemap: https://omnibrand-ten.vercel.app/sitemap.xml
+- Robots: https://omnibrand-ten.vercel.app/robots.txt
+- Privacy Policy: https://omnibrand-ten.vercel.app/privacy-policy
+- Terms of Service: https://omnibrand-ten.vercel.app/terms
+- Data Deletion: https://omnibrand-ten.vercel.app/data-deletion
+
+## Contact
+- Primary Contact: tech@techbridge.website
+
+## Core Capabilities
+- **Multi-Tenant Hierarchy:** Organization → Workspace → Brand isolation with 6 RBAC roles (Owner → Viewer).
+- **Brand & Workspace Engine:** Brand kits storing colors, fonts, tone directives, target audience, must-include and do-not-say rules inherited by AI generations.
+- **Social Media Hub:** Direct Meta Graph API publishing (Facebook Pages & Instagram Professional accounts), LinkedIn Organization OAuth, YouTube Channel & Shorts, plus Shorts Splitter Studio.
+- **Content Studio:** Media asset library with folders, gallery/table/calendar views, and templates.
+- **Campaign Manager:** 5-Step Campaign Composer Wizard (Brand → Platform → AI Studio → Preview & Approval → Schedule & Publish) backed by a durable publish queue.
+- **Omnichannel Hub:** WhatsApp, RCS, SMS, and Email dispatch gated by opt-in consent, 24-hour customer service window, and template approval checks.
+- **AI Agent Centre:** 9 specialized AI agents with daily spend caps and human-in-the-loop Escalation Inbox.
+- **Customer CRM:** Contacts, lead scoring, lifecycle stages, segments, and pipeline board.
+- **Analytics & ROI:** 4 attribution models (First-Touch, Last-Touch, Linear, Position-Based).
+- **SEO & GEO:** Live technical site audit, keyword tracking, Google Search Console, GA4, content optimization, and GEO/AEO readiness.
+- **Automation Centre:** Visual journey canvas, rule engine, triggers, and event logs.
+
+## Pricing (Proposed Launch Tiers)
+- Starter: $29/month — 1 workspace, 1 brand kit, social publishing, 5-Step Composer, 1,000 AI credits/month.
+- Growth: $99/month — Up to 5 workspaces, unlimited brand kits, Omnichannel Hub, CRM, 4 attribution models, 10,000 AI credits/month.
+- Enterprise: $249/month — Unlimited workspaces & brands, Automation Centre, SEO & GEO suite, AI Agent Centre, KMS-encrypted credentials.
+
+## Technology Stack
+- Next.js 14 (App Router), TypeScript (strict), Tailwind CSS, Framer Motion, Zustand, ReactFlow
+- Supabase (PostgreSQL + Auth), Prisma 5, Redis, S3/MinIO-compatible storage
+- Security: AES-256-GCM KMS-encrypted tokens, HMAC-signed sessions, DB-backed RBAC, persistent audit logs

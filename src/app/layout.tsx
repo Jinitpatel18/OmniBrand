@@ -11,7 +11,7 @@ const PLAUSIBLE_DOMAIN = process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN;
 
 const SITE_TITLE = "OmniBrand OS — AI-Powered Marketing & Customer Engagement Platform";
 const SITE_DESCRIPTION =
-  "Create once. Publish everywhere. Engage intelligently. Measure everything. OmniBrand OS unifies social publishing, WhatsApp/RCS/SMS, AI content studio, CRM, SEO and revenue attribution for agencies and multi-brand teams — no coding skills needed.";
+  "OmniBrand OS unifies social publishing, WhatsApp, email, brand-aware AI content, CRM, SEO and revenue attribution in one workspace for agencies.";
 
 /** P1 SEO: proper metadataBase/canonical/OG/Twitter/robots (was title+description only). */
 export const metadata: Metadata = {
