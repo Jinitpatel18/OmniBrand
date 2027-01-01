@@ -77,9 +77,10 @@ test.describe("Optional Authenticated Workspace Smoke (Staging / QA Account)", (
     await page.goto("/signin", { waitUntil: "domcontentloaded" });
     await page.locator('input[type="email"]').fill(email!);
     await page.locator('input[type="password"]').fill(password!);
-    await page.getByRole("button", { name: /Sign In/i }).last().click();
+    await page.locator('button[type="submit"]').click();
 
-    await page.waitForURL(/brand-workspace|campaign-manager|social-hub/, { timeout: 25_000 });
+    // AuthPortal switches AppShell into the authenticated workspace in-place (URL stays /signin until navigated)
+    await expect(page.locator('aside nav a[href="/brand-workspace"]')).toBeVisible({ timeout: 25_000 });
 
     for (const route of ["/brand-workspace", "/social-hub", "/campaign-manager", "/analytics-roi", "/seo-geo"]) {
       const res = await page.goto(route, { waitUntil: "domcontentloaded" });
